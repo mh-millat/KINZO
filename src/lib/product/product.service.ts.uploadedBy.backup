@@ -1,0 +1,399 @@
+
+import "server-only";
+
+import { ObjectId, type Document } from "mongodb";
+import {
+    getCollection,
+    runMongoTransaction,
+} from "@/lib/database";
+
+import type {
+    CreateProductInput,
+    UpdateProductInput,
+} from "./product-validation.schema";
+
+export class ProductError extends Error {
+    constructor(
+        message: string,
+        public statusCode: number = 400,
+    ) {
+        super(message);
+        this.name = "ProductError";
+    }
+}
+
+type ProductDocument = Document & {
+    _id: ObjectId;
+    name: string;
+    slug: string;
+    categoryId: ObjectId;
+    brandId?: ObjectId | null;
+    basePriceMinor: number;
+    currency: string;
+    status: string;
+};
+
+function toObjectId(value: string): ObjectId {
+    if (!ObjectId.isValid(value)) {
+        throw new ProductError("Invalid ID", 400);
+    }
+
+    return new ObjectId(value);
+}
+
+async function validateCategory(categoryId: string) {
+    const categories = await getCollection("categories");
+
+    const category = await categories.findOne({
+        _id: toObjectId(categoryId),
+        isActive: true,
+    });
+
+    if (!category) {
+        throw new ProductError("Active category not found", 404);
+    }
+}
+
+async function validateBrand(brandId?: string | null) {
+    if (!brandId) return;
+
+    const brands = await getCollection("brands");
+
+    const brand = await brands.findOne({
+        _id: toObjectId(brandId),
+        isActive: true,
+    });
+
+    if (!brand) {
+        throw new ProductError("Active brand not found", 404);
+    }
+}
+
+export async function createProduct(input: CreateProductInput) {
+    await validateCategory(input.categoryId);
+    await validateBrand(input.brandId);
+
+    const products = await getCollection("products");
+
+    const existingProduct = await products.findOne({
+        slug: input.slug,
+    });
+
+    if (existingProduct) {
+        throw new ProductError("Product slug already exists", 409);
+    }
+
+    const now = new Date();
+    const productId = new ObjectId();
+
+    const variantDocuments = input.variants.map((variant) => ({
+        _id: new ObjectId(),
+        productId,
+        sku: variant.sku.trim().toUpperCase(),
+        variantName: variant.variantName,
+        attributes: variant.attributes,
+        priceMinor: variant.priceMinor,
+        comparePriceMinor: variant.comparePriceMinor ?? null,
+        isActive: variant.isActive,
+        createdAt: now,
+        updatedAt: now,
+    }));
+
+    const imageDocuments = input.images.map((image) => ({
+        _id: new ObjectId(),
+        productId,
+        variantId: null,
+        imageUrl: image.imageUrl,
+        altText: image.altText ?? null,
+        sortOrder: image.sortOrder,
+        isPrimary: image.isPrimary,
+        createdAt: now,
+        updatedAt: now,
+    }));
+
+    const inventoryDocuments =
+        variantDocuments.length > 0
+            ? variantDocuments.map((variant, index) => ({
+                _id: new ObjectId(),
+                productId,
+                variantId: variant._id,
+                availableQty: input.variants[index].availableQty,
+                reservedQty: 0,
+                lowStockAlertAt: input.lowStockAlertAt,
+                updatedAt: now,
+            }))
+            : [
+                {
+                    _id: new ObjectId(),
+                    productId,
+                    variantId: null,
+                    availableQty: input.availableQty,
+                    reservedQty: 0,
+                    lowStockAlertAt: input.lowStockAlertAt,
+                    updatedAt: now,
+                },
+            ];
+
+    const productDocument = {
+        _id: productId,
+        name: input.name,
+        slug: input.slug,
+        description: input.description,
+        shortDescription: input.shortDescription ?? null,
+        categoryId: toObjectId(input.categoryId),
+        brandId: input.brandId ? toObjectId(input.brandId) : null,
+        basePriceMinor: input.basePriceMinor,
+        comparePriceMinor: input.comparePriceMinor ?? null,
+        currency: "BDT",
+        status: input.status,
+        isFeatured: input.isFeatured,
+        isTopSelling: input.isTopSelling,
+        isNewArrival: input.isNewArrival,
+        seoTitle: input.seoTitle ?? null,
+        seoDescription: input.seoDescription ?? null,
+        publishedAt: input.status === "PUBLISHED" ? now : null,
+        createdAt: now,
+        updatedAt: now,
+    };
+
+    try {
+        await runMongoTransaction(async (session) => {
+            const categories = await getCollection("categories");
+            const category = await categories.findOne(
+                {
+                    _id: productDocument.categoryId,
+                    isActive: true,
+                },
+                { session },
+            );
+
+            if (!category) {
+                throw new ProductError("Active category not found", 404);
+            }
+
+            if (productDocument.brandId) {
+                const brands = await getCollection("brands");
+                const brand = await brands.findOne(
+                    {
+                        _id: productDocument.brandId,
+                        isActive: true,
+                    },
+                    { session },
+                );
+
+                if (!brand) {
+                    throw new ProductError("Active brand not found", 404);
+                }
+            }
+
+            await products.insertOne(productDocument, { session });
+
+            if (variantDocuments.length > 0) {
+                const variants = await getCollection("product_variants");
+                await variants.insertMany(variantDocuments, { session });
+            }
+
+            if (imageDocuments.length > 0) {
+                const images = await getCollection("product_images");
+                await images.insertMany(imageDocuments, { session });
+            }
+
+            const inventory = await getCollection("inventory");
+            await inventory.insertMany(inventoryDocuments, { session });
+        });
+
+        return {
+            ...productDocument,
+            _id: productId.toString(),
+        };
+    } catch (error) {
+        if (error instanceof ProductError) {
+            throw error;
+        }
+
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === 11000
+        ) {
+            throw new ProductError(
+                "Product slug or SKU already exists",
+                409,
+            );
+        }
+
+        throw error;
+    }
+}
+
+export async function getProducts() {
+    const products = await getCollection("products");
+
+    return products
+        .find({})
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .toArray();
+}
+
+export async function getPublishedProducts() {
+    const products = await getCollection("products");
+
+    return products
+        .find({ status: "PUBLISHED", currency: "BDT" })
+        .sort({ createdAt: -1 })
+        .toArray();
+}
+
+export async function getProductById(productId: string) {
+    const products = await getCollection("products");
+
+    const product = await products.findOne({
+        _id: toObjectId(productId),
+    });
+
+    if (!product) {
+        throw new ProductError("Product not found", 404);
+    }
+
+    return product;
+}
+
+export async function getProductBySlug(slug: string) {
+    const products = await getCollection("products");
+
+    const product = await products.findOne({
+        slug,
+        status: "PUBLISHED",
+    });
+
+    if (!product) {
+        throw new ProductError("Product not found", 404);
+    }
+
+    return product;
+}
+
+export async function updateProduct(
+    productId: string,
+    input: UpdateProductInput,
+) {
+    const products = await getCollection("products");
+    const _id = toObjectId(productId);
+
+    const existing = await products.findOne({ _id });
+
+    if (!existing) {
+        throw new ProductError("Product not found", 404);
+    }
+    const finalBasePrice =
+        input.basePriceMinor ?? existing.basePriceMinor;
+
+    const finalComparePrice =
+        input.comparePriceMinor !== undefined
+            ? input.comparePriceMinor
+            : existing.comparePriceMinor;
+
+    if (
+        finalComparePrice !== null &&
+        finalComparePrice !== undefined &&
+        finalComparePrice <= finalBasePrice
+    ) {
+        throw new ProductError(
+            "Compare price must be greater than base price",
+            422,
+        );
+    }
+
+    if (input.categoryId) {
+        await validateCategory(input.categoryId);
+    }
+
+    if (input.brandId !== undefined) {
+        await validateBrand(input.brandId);
+    }
+
+    if (input.slug && input.slug !== existing.slug) {
+        const duplicate = await products.findOne({
+            slug: input.slug,
+            _id: { $ne: _id },
+        });
+
+        if (duplicate) {
+            throw new ProductError("Product slug already exists", 409);
+        }
+    }
+
+    const updateData: Document = {
+        ...input,
+        updatedAt: new Date(),
+    };
+
+    if (input.categoryId) {
+        updateData.categoryId = toObjectId(input.categoryId);
+    }
+
+    if (input.brandId !== undefined) {
+        updateData.brandId = input.brandId
+            ? toObjectId(input.brandId)
+            : null;
+    }
+
+    try {
+        await products.updateOne(
+            { _id },
+            { $set: updateData },
+        );
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === 11000
+        ) {
+            throw new ProductError("Product slug already exists", 409);
+        }
+
+        throw error;
+    }
+
+    return products.findOne({ _id });
+}
+
+export async function deleteProduct(productId: string) {
+    const _id = toObjectId(productId);
+
+    const products = await getCollection("products");
+    const product = await products.findOne({ _id });
+
+    if (!product) {
+        throw new ProductError("Product not found", 404);
+    }
+
+    const orderItems = await getCollection("order_items");
+
+    const hasOrders = await orderItems.findOne({
+        productId: _id,
+    });
+
+    if (hasOrders) {
+        throw new ProductError(
+            "This product has order history and cannot be deleted",
+            409,
+        );
+    }
+
+    await runMongoTransaction(async (session) => {
+        await products.deleteOne({ _id }, { session });
+
+        const variants = await getCollection("product_variants");
+        await variants.deleteMany({ productId: _id }, { session });
+
+        const images = await getCollection("product_images");
+        await images.deleteMany({ productId: _id }, { session });
+
+        const inventory = await getCollection("inventory");
+        await inventory.deleteMany({ productId: _id }, { session });
+    });
+
+    return { deleted: true };
+}

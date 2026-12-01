@@ -1,0 +1,228 @@
+﻿
+"use client";
+
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { showError } from "@/lib/sweetalert";
+
+function LoginForm() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
+
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+
+    const googleError = searchParams.get("error");
+
+    const googleErrorMessages: Record<string, string> = {
+        google_not_configured: "Google Login is not configured yet.",
+        google_cancelled: "Google Login was cancelled.",
+        google_invalid_request: "Google authentication request is invalid. Please try again.",
+        google_token_failed: "Google authentication failed. Please try again.",
+        google_invalid_token: "Google returned an invalid authentication token.",
+        google_verification_failed: "Google account verification failed.",
+        account_unavailable: "This account is currently unavailable.",
+        google_login_failed: "Google Login failed. Please try again.",
+    };
+    const googleErrorShown = useRef(false);
+
+    useEffect(() => {
+        if (!googleError || googleErrorShown.current) return;
+
+        googleErrorShown.current = true;
+
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("error");
+        const remainingQuery = params.toString();
+
+        router.replace(
+            remainingQuery ? `/login?${remainingQuery}` : "/login",
+            { scroll: false }
+        );
+
+        void showError({
+            title: "Google Login unsuccessful",
+            text: googleErrorMessages[googleError] || "Google Login failed. Please try again.",
+        });
+    }, [googleError, router, searchParams]);
+    async function handleLogin(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setLoading(true);
+
+        let failureMessage = "Login is temporarily unavailable. Please try again."
+
+        try {
+            const response = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    email: email.trim().toLowerCase(),
+                    password,
+                }),
+            });
+
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok || !data?.success) {
+                failureMessage = response.status === 401
+                    ? "Email or password is incorrect. Please try again."
+                    : "Login is temporarily unavailable. Please try again."; 
+                throw new Error("LOGIN_FAILED");
+            }
+
+            const role = data.user?.role;
+            const requestedNext = searchParams.get("next");
+            const isAdmin = role === "ADMIN" || role === "OWNER";
+
+            const isAllowedNext =
+                typeof requestedNext === "string" &&
+                requestedNext.startsWith("/") &&
+                !requestedNext.startsWith("//") &&
+                (isAdmin
+                    ? requestedNext === "/admin" || requestedNext.startsWith("/admin/")
+                    : ["/account", "/cart", "/wishlist", "/profile"].includes(requestedNext) || requestedNext.startsWith("/account/"));
+
+            const destination = isAllowedNext
+                ? requestedNext
+                : isAdmin
+                    ? "/admin"
+                    : "/account";
+
+            router.replace(destination);
+            router.refresh();
+        } catch {
+            await showError({
+                title: "Login unsuccessful",
+                text: failureMessage,
+            });
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <main className="flex min-h-[75vh] items-center justify-center bg-background px-4 py-12 text-foreground">
+            <section className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-lg sm:p-8">
+                <div className="mb-8 text-center">
+                    <Link href="/" className="text-3xl font-bold tracking-tight">
+                        KINZO
+                    </Link>
+
+                    <h1 className="mt-6 text-2xl font-bold">
+                        Welcome Back
+                    </h1>
+
+                    <p className="mt-2 text-sm text-muted-foreground">
+                        Login to your KINZO account.
+                    </p>
+                </div>
+
+                <form onSubmit={handleLogin} className="space-y-5">
+                    <div>
+                        <label htmlFor="email" className="mb-2 block text-sm font-medium">
+                            Email Address
+                        </label>
+
+                        <input
+                            id="email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="Enter your email"
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            required
+                            maxLength={254}
+                            className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="password" className="mb-2 block text-sm font-medium">
+                            Password
+                        </label>
+
+                        <div className="relative">
+                            <input
+                                id="password"
+                                type={showPassword ? "text" : "password"}
+                                autoComplete="current-password"
+                                placeholder="Enter your password"
+                                value={password}
+                                onChange={(event) => setPassword(event.target.value)}
+                                required
+                                maxLength={72}
+                                className="w-full rounded-lg border border-border bg-background px-4 py-3 pr-16 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                            />
+
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((previous) => !previous)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-primary hover:opacity-70"
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                            >
+                                {showPassword ? "Hide" : "Show"}
+                            </button>
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        {loading ? "Logging in..." : "Login"}
+                    </button>
+                </form>
+
+                <div className="my-6 flex items-center gap-3">
+                    <div className="h-px flex-1 bg-border" />
+                    <span className="text-xs text-muted-foreground">OR</span>
+                    <div className="h-px flex-1 bg-border" />
+                </div>
+
+                <a
+                    href="/api/auth/google"
+                    className="flex w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-5 py-3 text-sm font-semibold transition hover:bg-muted"
+                >
+                    <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" transform="translate(0 4)" />
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.25 5.62c4.23-3.91 6.67-9.67 6.67-17.27Z" />
+                        <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.95 23.95 0 0 0 0 21.56l7.98-6.19Z" transform="translate(0 4)" />
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.25-5.62c-2.01 1.35-4.59 2.15-8.66 2.15-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 43.62 14.62 48 24 48Z" transform="translate(0 -4)" />
+                    </svg>
+
+                    Continue with Google
+                </a>
+
+                <p className="mt-6 text-center text-sm text-muted-foreground">
+                    Don't have an account?{" "}
+                    <Link href="/register" className="font-semibold text-primary hover:underline">
+                        Register
+                    </Link>
+                </p>
+            </section>
+        </main>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense
+            fallback={
+                <main className="flex min-h-screen items-center justify-center">
+                    <p className="text-sm text-muted-foreground">Loading login...</p>
+                </main>
+            }
+        >
+            <LoginForm />
+        </Suspense>
+    );
+}
+

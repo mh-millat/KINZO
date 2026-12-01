@@ -1,0 +1,584 @@
+// use prisma-8
+
+// // use prisma-8
+
+// model User {
+//   id       ObjectId @id @map("_id")
+//   email    String   @unique
+//   username String?
+//   name     String?
+//   posts    Post[]
+//   @@map("users")
+// }
+
+// model Post {
+//   id       ObjectId @id @map("_id")
+//   title    String
+//   content  String?
+//   author   User     @relation(fields: [authorId], references: [id])
+//   authorId ObjectId
+//   @@map("posts")
+// }
+
+
+
+
+//use prisma-8
+
+// ==========================================
+// 1. ACCOUNTS
+// ==========================================
+
+model User {
+  id            ObjectId           @id @map("_id")
+  email         String             @unique
+  passwordHash  String
+  firstName     String
+  lastName      String?
+  phone         String?
+  role          String
+  tokenVersion  Int
+  status        String
+  emailVerified Boolean
+  phoneVerified Boolean
+  avatarUrl     String?
+  lastLoginAt   DateTime?
+  createdAt     temporal.CreatedAt
+  updatedAt     temporal.UpdatedAt
+
+  @@index([role, status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Address {
+  id           ObjectId           @id @map("_id")
+  userId       ObjectId
+  fullName     String
+  phone        String
+  addressLine1 String
+  addressLine2 String?
+  area         String
+  city         String
+  district     String
+  postalCode   String?
+  country      String
+  addressType  String
+  isDefault    Boolean
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Session {
+  id               ObjectId           @id @map("_id")
+  userId           ObjectId
+  tokenVersion     Int
+  refreshTokenHash String             @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  ipAddress        String?
+  userAgent        String?
+  createdAt        temporal.CreatedAt
+  updatedAt        temporal.UpdatedAt
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+// ==========================================
+// 2. PRODUCT CATALOG
+// ==========================================
+
+model Category {
+  id          ObjectId           @id @map("_id")
+  name        String
+  slug        String             @unique
+  description String?
+  imageUrl    String?
+  parentId    ObjectId?
+  isActive    Boolean
+  sortOrder   Int
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+
+  @@index([parentId, isActive])
+  @@map("categories")
+}
+
+model Brand {
+  id          ObjectId           @id @map("_id")
+  name        String
+  slug        String             @unique
+  logoUrl     String?
+  description String?
+  isActive    Boolean
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+
+  @@map("brands")
+}
+
+model Product {
+  id                ObjectId           @id @map("_id")
+  name              String
+  slug              String             @unique
+  description       String
+  shortDescription  String?
+  categoryId        ObjectId
+  brandId           ObjectId?
+  basePriceMinor    Int
+  comparePriceMinor Int?
+  currency          String
+  status            String
+  isFeatured        Boolean
+  isTopSelling      Boolean
+  isNewArrival      Boolean
+  seoTitle          String?
+  seoDescription    String?
+  publishedAt       DateTime?
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+
+  @@index([categoryId, status])
+  @@index([brandId, status])
+  @@index([status, createdAt])
+  @@index([isFeatured, status])
+  @@index([isTopSelling, status])
+  @@index([isNewArrival, status])
+  @@map("products")
+}
+
+model ProductVariant {
+  id                ObjectId           @id @map("_id")
+  productId         ObjectId
+  sku               String             @unique
+  variantName       String
+  attributes        Json
+  priceMinor        Int
+  comparePriceMinor Int?
+  isActive          Boolean
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+
+  @@index([productId, isActive])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id        ObjectId           @id @map("_id")
+  productId ObjectId
+  variantId ObjectId?
+  imageUrl  String
+  publicId  String?
+  altText   String?
+  sortOrder Int
+  isPrimary Boolean
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+// ==========================================
+// 3. INVENTORY
+// ==========================================
+
+model Inventory {
+  id              ObjectId           @id @map("_id")
+  productId       ObjectId
+  variantId       ObjectId?
+  availableQty    Int
+  reservedQty     Int
+  lowStockAlertAt Int
+  updatedAt       temporal.UpdatedAt
+
+  @@index([productId])
+  @@index([variantId])
+  @@map("inventory")
+}
+
+model StockMovement {
+  id           ObjectId           @id @map("_id")
+  productId    ObjectId
+  variantId    ObjectId?
+  movementType String
+  quantity     Int
+  referenceId  ObjectId?
+  note         String?
+  createdBy    ObjectId
+  createdAt    temporal.CreatedAt
+
+  @@index([productId, createdAt])
+  @@index([referenceId])
+  @@map("stock_movements")
+}
+
+// ==========================================
+// 4. SHOPPING
+// ==========================================
+
+model Cart {
+  id        ObjectId           @id @map("_id")
+  userId    ObjectId           @unique
+  expiresAt DateTime?
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@map("carts")
+}
+
+model CartItem {
+  id                  ObjectId           @id @map("_id")
+  cartId              ObjectId
+  productId           ObjectId
+  variantId           ObjectId?
+  quantity            Int
+  unitPriceMinor      Int
+  productNameSnapshot String
+  imageSnapshot       String?
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+  @@unique([cartId, productId, variantId])
+
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Wishlist {
+  id        ObjectId           @id @map("_id")
+  userId    ObjectId           @unique
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id         ObjectId           @id @map("_id")
+  wishlistId ObjectId
+  productId  ObjectId
+  createdAt  temporal.CreatedAt
+
+  @@unique([wishlistId, productId])
+
+  @@index([wishlistId])
+  @@index([productId])
+  @@map("wishlist_items")
+}
+
+// ==========================================
+// 5. ORDERS
+// ==========================================
+
+model Order {
+  id                      ObjectId           @id @map("_id")
+  orderNumber             String             @unique
+  userId                  ObjectId
+  status                  String
+  paymentStatus           String
+  subtotalMinor           Int
+  discountMinor           Int
+  shippingChargeMinor     Int
+  deliveryZoneId           ObjectId?
+  deliveryZoneNameSnapshot String?
+  taxMinor                Int
+  totalMinor              Int
+  currency                String
+  couponCode              String?
+  shippingAddressSnapshot Json
+  billingAddressSnapshot  Json?
+  customerNote            String?
+  adminNote               String?
+  placedAt                DateTime
+  deliveredAt             DateTime?
+  cancelledAt             DateTime?
+  createdAt               temporal.CreatedAt
+  updatedAt               temporal.UpdatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([paymentStatus, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  ObjectId           @id @map("_id")
+  orderId             ObjectId
+  productId           ObjectId
+  variantId           ObjectId?
+  productNameSnapshot String
+  skuSnapshot         String?
+  imageSnapshot       String?
+  quantity            Int
+  unitPriceMinor      Int
+  discountMinor       Int
+  lineTotalMinor      Int
+  createdAt           temporal.CreatedAt
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// ==========================================
+// 6. PAYMENTS & REFUNDS
+// ==========================================
+
+model Payment {
+  id                ObjectId           @id @map("_id")
+  orderId           ObjectId
+  userId            ObjectId
+  provider          String
+  paymentMethod     String
+  transactionId     String?
+  amountMinor       Int
+  currency          String
+  status            String
+  providerReference String?
+  paidAt            DateTime?
+  failureReason     String?
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Refund {
+  id               ObjectId           @id @map("_id")
+  orderId          ObjectId
+  paymentId        ObjectId
+  amountMinor      Int
+  reason           String
+  status           String
+  providerRefundId String?
+  processedAt      DateTime?
+  createdAt        temporal.CreatedAt
+  updatedAt        temporal.UpdatedAt
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+// ==========================================
+// 7. COUPONS & MARKETING
+// ==========================================
+
+// model Coupon {
+//   id                   ObjectId           @id @map("_id")
+//   code                 String             @unique
+//   description          String?
+//   discountType         String
+//   discountValue        Int
+//   minimumOrderMinor    Int
+//   maximumDiscountMinor Int?
+//   usageLimit           Int?
+//   usedCount            Int
+//   perUserLimit         Int
+//   startsAt             DateTime
+//   expiresAt            DateTime
+//   isActive             Boolean
+//   createdAt            temporal.CreatedAt
+//   updatedAt            temporal.UpdatedAt
+
+//   @@index([isActive, startsAt, expiresAt])
+//   @@map("coupons")
+// }
+
+model Coupon {
+  id                   ObjectId           @id @map("_id")
+  code                 String             @unique
+  description          String?
+  scope                String
+  categoryId           ObjectId?
+  discountType         String
+  discountValue        Int
+  minimumOrderMinor    Int
+  maximumDiscountMinor Int?
+  usageLimit           Int?
+  usedCount            Int
+  perUserLimit         Int
+  startsAt             DateTime
+  expiresAt            DateTime
+  isActive             Boolean
+  createdAt            temporal.CreatedAt
+  updatedAt            temporal.UpdatedAt
+
+  @@index([isActive, startsAt, expiresAt])
+  @@index([scope, categoryId, isActive])
+  @@map("coupons")
+}
+
+model CouponUsage {
+  id        ObjectId @id @map("_id")
+  couponId  ObjectId
+  userId    ObjectId
+  orderId   ObjectId @unique
+  createdAt temporal.CreatedAt
+
+  @@index([couponId, userId])
+  @@map("coupon_usages")
+}
+
+
+
+model Banner {
+  id             ObjectId           @id @map("_id")
+  title          String
+  subtitle       String?
+  imageUrl       String
+  mobileImageUrl String?
+  targetUrl      String?
+  position       String
+  isActive       Boolean
+  sortOrder      Int
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+
+  @@index([position, isActive, sortOrder])
+  @@map("banners")
+}
+
+model HomepageSection {
+  id          ObjectId           @id @map("_id")
+  sectionKey  String             @unique
+  title       String
+  subtitle    String?
+  sectionType String
+  isEnabled   Boolean
+  sortOrder   Int
+  productIds  ObjectId[]
+  config      Json?
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+
+  @@index([isEnabled, sortOrder])
+  @@map("homepage_sections")
+}
+
+// ==========================================
+// 8. CUSTOMER ENGAGEMENT
+// ==========================================
+
+model Review {
+  id                 ObjectId           @id @map("_id")
+  userId             ObjectId
+  productId          ObjectId
+  orderId            ObjectId?
+  rating             Int
+  title              String?
+  comment            String?
+  isVerifiedPurchase Boolean
+  status             String
+  createdAt          temporal.CreatedAt
+  updatedAt          temporal.UpdatedAt
+
+  @@index([productId, status, createdAt])
+  @@index([userId, createdAt])
+  @@map("reviews")
+}
+
+model Notification {
+  id        ObjectId           @id @map("_id")
+  userId    ObjectId
+  title     String
+  message   String
+  type      String
+  targetUrl String?
+  isRead    Boolean
+  readAt    DateTime?
+  createdAt temporal.CreatedAt
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+// ==========================================
+// 9. SHIPPING
+// ==========================================
+
+model Shipment {
+  id                  ObjectId           @id @map("_id")
+  orderId             ObjectId
+  courierName         String
+  trackingNumber      String?
+  trackingUrl         String?
+  status              String
+  shippingChargeMinor Int
+  shippedAt           DateTime?
+  deliveredAt         DateTime?
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+
+  @@index([orderId])
+  @@index([trackingNumber])
+  @@map("shipments")
+}
+
+// ==========================================
+// 10. ADMIN AUDIT
+// ==========================================
+
+model AdminLog {
+  id           ObjectId           @id @map("_id")
+  adminId      ObjectId
+  action       String
+  resourceType String
+  resourceId   ObjectId?
+  description  String?
+  ipAddress   String?
+  userAgent   String?
+  metadata     Json?
+  createdAt    temporal.CreatedAt
+
+  @@index([adminId, createdAt])
+  @@index([resourceType, resourceId])
+  @@map("admin_logs")
+}
+
+
+// ==========================================
+// DELIVERY ZONES & CHARGES
+// ==========================================
+
+model DeliveryZone {
+  id         ObjectId           @id @map("_id")
+  zoneName   String
+  district   String
+  area       String?
+  chargeMinor Int
+  isActive   Boolean
+  createdAt  temporal.CreatedAt
+  updatedAt  temporal.UpdatedAt
+
+  @@unique([district, area])
+  @@index([isActive, district])
+  @@map("delivery_zones")
+}
+
+
+model DeliveryArea {
+  id        ObjectId @id @map("_id")
+  district  String
+  area      String
+  isActive  Boolean
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@unique([district, area])
+  @@index([isActive, district])
+  @@map("delivery_areas")
+}
+

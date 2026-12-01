@@ -1,0 +1,130 @@
+﻿
+import { NextRequest, NextResponse } from "next/server";
+import { apiErrorResponse } from "@/lib/api-error";
+
+import {
+  getAuthenticatedUser,
+  hasAdminAccess,
+} from "@/lib/auth/auth-guard.service";
+
+import {
+  updateProduct,
+  deleteProduct,
+  ProductError,
+} from "@/lib/product/product.service";
+
+import {
+  updateProductSchema,
+} from "@/lib/product/product-validation.schema";
+
+export const runtime = "nodejs";
+
+type RouteContext = {
+  params: Promise<{ productId: string }>;
+};
+
+async function authorizeAdmin(request: NextRequest) {
+  const user = await getAuthenticatedUser(request);
+
+  if (!user) {
+    return {
+      authorized: false as const,
+      response: NextResponse.json(
+        { success: false, message: "Authentication required" },
+        { status: 401 },
+      ),
+    };
+  }
+
+  if (!hasAdminAccess(user)) {
+    return {
+      authorized: false as const,
+      response: NextResponse.json(
+        { success: false, message: "Admin access required" },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { authorized: true as const };
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: RouteContext,
+) {
+  try {
+    const auth = await authorizeAdmin(request);
+
+    if (!auth.authorized) {
+      return auth.response;
+    }
+
+    const { productId } = await context.params;
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Invalid JSON body" },
+        { status: 400 },
+      );
+    }
+
+    const validation = updateProductSchema.safeParse(body);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Validation failed",
+          errors: validation.error.flatten(),
+        },
+        { status: 400 },
+      );
+    }
+
+    const product = await updateProduct(
+      productId,
+      validation.data,
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: "Product updated successfully",
+      data: product,
+    });
+  } catch (error) {
+    return apiErrorResponse(error, error instanceof ProductError ? error : undefined);
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: RouteContext,
+) {
+  try {
+    const auth = await authorizeAdmin(request);
+
+    if (!auth.authorized) {
+      return auth.response;
+    }
+
+    const { productId } = await context.params;
+
+    const result = await deleteProduct(productId);
+
+    return NextResponse.json({
+      success: true,
+      message: "Product deleted successfully",
+      data: result,
+    });
+  } catch (error) {
+    return apiErrorResponse(error, error instanceof ProductError ? error : undefined);
+  }
+}
+
+
+

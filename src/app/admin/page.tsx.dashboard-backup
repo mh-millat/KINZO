@@ -1,0 +1,256 @@
+﻿import {
+  Package,
+  ShoppingBag,
+  Users,
+  Wallet,
+  ArrowUpRight,
+  ClipboardList,
+  Tag,
+  Truck,
+  Clock3,
+} from "lucide-react";
+
+import { getAdminDashboardMetrics, getRecentAdminOrders } from "@/lib/admin/admin-dashboard.service";
+
+const numberFormatter = new Intl.NumberFormat("en-BD");
+const dateFormatter = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short" });
+
+const currencyFormatter = new Intl.NumberFormat("en-BD", {
+  style: "currency",
+  currency: "BDT",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const quickActions = [
+  {
+    title: "Manage Products",
+    description: "Add and update store products",
+    icon: Package,
+  },
+  {
+    title: "Manage Orders",
+    description: "Review and process customer orders",
+    icon: ClipboardList,
+  },
+  {
+    title: "Coupons & Offers",
+    description: "Manage discounts and promotions",
+    icon: Tag,
+  },
+  {
+    title: "Delivery Settings",
+    description: "Configure delivery areas and charges",
+    icon: Truck,
+  },
+];
+
+export default async function AdminPage() {
+  const [metrics, recentOrders] = await Promise.all([getAdminDashboardMetrics(), getRecentAdminOrders()]);
+
+  const overviewCards = [
+    {
+      title: "Total Products",
+      value: numberFormatter.format(metrics.totalProducts),
+      description: "Products in your store",
+      icon: Package,
+    },
+    {
+      title: "Total Orders",
+      value: numberFormatter.format(metrics.totalOrders),
+      description: "Orders received",
+      icon: ShoppingBag,
+    },
+    {
+      title: "Total Customers",
+      value: numberFormatter.format(metrics.totalCustomers),
+      description: "Registered customers",
+      icon: Users,
+    },
+    {
+      title: "Total Sales",
+      value: currencyFormatter.format(metrics.totalSalesMinor / 100),
+      description: "Successfully paid orders",
+      icon: Wallet,
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8">
+      <section className="relative overflow-hidden rounded-2xl bg-primary p-6 text-white sm:p-8">
+        <div className="relative z-10 max-w-2xl">
+          <p className="text-sm font-medium text-white/75">
+            KINZO STORE MANAGEMENT
+          </p>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
+            Welcome to your dashboard
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-white/80 sm:text-base">
+            Manage your products, orders, customers and store operations from
+            one place.
+          </p>
+        </div>
+
+        <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border-[35px] border-white/10" />
+        <div className="pointer-events-none absolute -bottom-28 right-24 h-64 w-64 rounded-full border-[35px] border-white/10" />
+
+        <div className="absolute bottom-6 right-6 hidden h-14 w-14 items-center justify-center rounded-2xl bg-white/15 sm:flex">
+          <ArrowUpRight size={28} />
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Store Overview</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your store performance at a glance
+            </p>
+          </div>
+
+          <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
+            Live data
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {overviewCards.map((card) => {
+            const Icon = card.icon;
+
+            return (
+              <div
+                key={card.title}
+                className="rounded-2xl border border-border bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon size={21} />
+                  </div>
+
+                  <span className="text-xs text-muted-foreground">
+                    Overview
+                  </span>
+                </div>
+
+                <p className="mt-5 text-sm text-muted-foreground">
+                  {card.title}
+                </p>
+
+                <p className="mt-1 break-words text-2xl font-bold tabular-nums sm:text-3xl">
+                  {card.value}
+                </p>
+
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {card.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-4">
+          <h2 className="text-lg font-bold">Quick Actions</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Common store management tasks
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+
+            return (
+              <div
+                key={action.title}
+                className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 transition-colors duration-200 hover:border-primary/40"
+              >
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
+                  <Icon size={23} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">{action.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {action.description}
+                  </p>
+                </div>
+
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+                  Coming soon
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <Clock3 size={21} />
+          </div>
+
+          <div>
+            <h2 className="font-bold">Recent Orders</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your latest customer orders will appear here.
+            </p>
+          </div>
+        </div>
+
+        {recentOrders.length === 0 ? (
+          <div className="mt-5 rounded-xl border border-dashed border-border px-4 py-10 text-center">
+            <ShoppingBag size={28} className="mx-auto text-muted-foreground" />
+            <p className="mt-3 text-sm font-medium">No orders yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              New customer orders will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-5 overflow-hidden rounded-xl border border-border">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="bg-muted/60 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Order</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Order Status</th>
+                    <th className="px-4 py-3 font-medium">Payment</th>
+                    <th className="px-4 py-3 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {recentOrders.map((order) => (
+                    <tr key={order.orderNumber} className="transition-colors hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-4 py-4 font-semibold">
+                        {order.orderNumber}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                        {dateFormatter.format(new Date(order.placedAt))}
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium">
+                          {order.status.replaceAll("_", " ")}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium">
+                          {order.paymentStatus.replaceAll("_", " ")}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums">
+                        {currencyFormatter.format(order.totalMinor / 100)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}      </section>
+    </div>
+  );
+}
+

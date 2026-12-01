@@ -1,0 +1,74 @@
+﻿import "server-only";
+
+import { getCollection } from "@/lib/database";
+
+type SalesAggregate = {
+  _id: null;
+  totalSalesMinor: number;
+};
+
+export async function getAdminDashboardMetrics() {
+  const products = await getCollection("products");
+  const orders = await getCollection("orders");
+  const users = await getCollection("users");
+
+  const [totalProducts, totalOrders, totalCustomers, salesResult] =
+    await Promise.all([
+      products.countDocuments({}),
+      orders.countDocuments({}),
+      users.countDocuments({ role: "MEMBER" }),
+      orders
+        .aggregate<SalesAggregate>([
+          {
+            $match: {
+              paymentStatus: "PAID",
+              status: { $ne: "CANCELLED" },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              totalSalesMinor: { $sum: "$totalMinor" },
+            },
+          },
+        ])
+        .toArray(),
+    ]);
+
+  return {
+    totalProducts,
+    totalOrders,
+    totalCustomers,
+    totalSalesMinor: salesResult[0]?.totalSalesMinor ?? 0,
+  };
+}
+
+type RecentAdminOrder = {
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  totalMinor: number;
+  placedAt: Date;
+};
+
+export async function getRecentAdminOrders(): Promise<RecentAdminOrder[]> {
+  const orders = await getCollection("orders");
+
+  return orders
+    .find<RecentAdminOrder>(
+      {},
+      {
+        projection: {
+          _id: 0,
+          orderNumber: 1,
+          status: 1,
+          paymentStatus: 1,
+          totalMinor: 1,
+          placedAt: 1,
+        },
+      }
+    )
+    .sort({ placedAt: -1 })
+    .limit(5)
+    .toArray();
+}

@@ -6,14 +6,34 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "contract:emit": "prisma contract emit",
+    "db:index:delivery-zones": "node scripts/create-delivery-zone-index.mjs",
+    "db:index:categories": "node scripts/create-category-index.mjs",
+    "db:index:products-inventory": "node scripts/create-product-inventory-indexes.mjs",
+    "db:index:users-email": "node scripts/create-user-email-index.mjs",
+    "db:index:single-owner": "node scripts/create-single-owner-index.mjs"
   },
   "dependencies": {
+    "@prisma/orm-mongo": "^8.0.0-rc.25",
+    "@upstash/ratelimit": "^2.2.2",
+    "@upstash/redis": "^1.41.1",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
+    "dotenv": "^18.0.10",
+    "helmet": "^8.3.0",
+    "jose": "^6.2.18",
+    "lucide-react": "^1.80.0",
+    "mongodb": "^7.9.1",
     "next": "16.4.6",
+    "next-themes": "^0.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "sweetalert2": "^11.26.26",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@prisma/cli-engine": "^0.10.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -21,6 +41,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "prisma": "^8.0.0-rc.35",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
