@@ -1,11 +1,19 @@
-﻿import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import { getStorefrontCategories } from "@/lib/store/storefront.service";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
     try {
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:store:products",
+            limit: 120,
+            window: "1 m",
+        });
+        if (rateLimited) return rateLimited;
+
         const categories = await getStorefrontCategories();
 
         return NextResponse.json(

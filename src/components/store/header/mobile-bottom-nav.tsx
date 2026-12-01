@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readGuestCartItems } from "@/lib/cart/guest-cart.client";
 import {
   Home,
   LayoutGrid,
@@ -29,11 +30,60 @@ const navItems = [
 
 export default function MobileBottomNav({
   categories,
+  initialCartCount = 0,
+  isAuthenticated = false,
 }: {
   categories: CategoryNavItem[];
+  initialCartCount?: number;
+  isAuthenticated?: boolean;
 }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(initialCartCount);
+
+  useEffect(() => {
+    setCartCount(initialCartCount);
+  }, [initialCartCount]);
+
+  useEffect(() => {
+    async function syncCartBadge(event?: Event) {
+      const customEvent = event as CustomEvent<{ count?: number }> | undefined;
+      if (typeof customEvent?.detail?.count === "number") {
+        setCartCount(customEvent.detail.count);
+        return;
+      }
+
+      if (isAuthenticated) {
+        try {
+          const res = await fetch("/api/cart", {
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && typeof data?.cart?.totalItems === "number") {
+            setCartCount(data.cart.totalItems);
+            return;
+          }
+        } catch {
+          // Ignore network errors.
+        }
+        return;
+      }
+
+      const guestCount = readGuestCartItems().reduce((sum, item) => sum + item.quantity, 0);
+      setCartCount(guestCount);
+    }
+
+    if (!isAuthenticated) {
+      void syncCartBadge();
+    }
+    window.addEventListener("kinzo:cart-updated", syncCartBadge);
+    window.addEventListener("storage", syncCartBadge);
+    return () => {
+      window.removeEventListener("kinzo:cart-updated", syncCartBadge);
+      window.removeEventListener("storage", syncCartBadge);
+    };
+  }, [isAuthenticated]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -93,7 +143,14 @@ export default function MobileBottomNav({
                 active ? "font-semibold text-primary" : "text-foreground/60 hover:text-primary"
               }`}
             >
-              <Icon size={22} strokeWidth={active ? 2.5 : 2} />
+              <div className="relative">
+                <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+                {item.href === "/cart" && (
+                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[9px] font-bold text-secondary-foreground">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </div>
               <span>{item.label}</span>
             </Link>
           );

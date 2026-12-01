@@ -1,7 +1,10 @@
-﻿import "server-only";
+import "server-only";
 
 import { ObjectId, type Document } from "mongodb";
 import { getCollection } from "@/lib/database";
+import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
+
+const MAX_TOTAL_BANNERS = 20;
 
 export type HomepageBanner = {
   _id: ObjectId;
@@ -22,6 +25,11 @@ type HomepageSettings = Document & {
   _id: "top-selling";
   productIds: ObjectId[];
   updatedAt: Date;
+};
+
+type HomepageAuditContext = {
+  actorUserId: string;
+  request?: Request;
 };
 
 export class HomepageManagementError extends Error {
@@ -47,6 +55,21 @@ export async function getAdminBanners() {
   return banners.map(toBannerResponse);
 }
 
+export async function getAdminBannerById(id: string) {
+  if (!ObjectId.isValid(id)) {
+    throw new HomepageManagementError("Invalid banner reference.");
+  }
+
+  const collection = await getCollection<HomepageBanner>("store_banners");
+  const banner = await collection.findOne({ _id: new ObjectId(id) });
+
+  if (!banner) {
+    throw new HomepageManagementError("Banner not found.", 404);
+  }
+
+  return toBannerResponse(banner);
+}
+
 export async function getActiveHomepageBanners() {
   const collection = await getCollection<HomepageBanner>("store_banners");
   const banners = await collection
@@ -60,8 +83,18 @@ export async function getActiveHomepageBanners() {
 
 export async function createHomepageBanner(
   input: Omit<HomepageBanner, "_id" | "createdAt" | "updatedAt">,
+  audit?: HomepageAuditContext,
 ) {
   const collection = await getCollection<HomepageBanner>("store_banners");
+  const totalBanners = await collection.countDocuments({});
+
+  if (totalBanners >= MAX_TOTAL_BANNERS) {
+    throw new HomepageManagementError(
+      `Maximum of ${MAX_TOTAL_BANNERS} banners allowed.`,
+      409,
+    );
+  }
+
   const now = new Date();
 
   const banner: HomepageBanner = {
@@ -72,12 +105,30 @@ export async function createHomepageBanner(
   };
 
   await collection.insertOne(banner);
+
+  if (audit) {
+    await writeAdminAuditLog({
+      actorUserId: audit.actorUserId,
+      action: "HOMEPAGE_BANNER_CREATED",
+      resourceType: "BANNER",
+      resourceId: banner._id.toString(),
+      description: `Created homepage banner "${banner.title}"`,
+      request: audit.request,
+      metadata: {
+        title: banner.title,
+        isActive: banner.isActive,
+        sortOrder: banner.sortOrder,
+      },
+    });
+  }
+
   return toBannerResponse(banner);
 }
 
 export async function updateHomepageBanner(
   id: string,
   input: Partial<Omit<HomepageBanner, "_id" | "createdAt" | "updatedAt">>,
+  audit?: HomepageAuditContext,
 ) {
   if (!ObjectId.isValid(id)) {
     throw new HomepageManagementError("Invalid banner reference.");
@@ -94,19 +145,52 @@ export async function updateHomepageBanner(
     throw new HomepageManagementError("Banner not found.", 404);
   }
 
+  if (audit) {
+    await writeAdminAuditLog({
+      actorUserId: audit.actorUserId,
+      action: "HOMEPAGE_BANNER_UPDATED",
+      resourceType: "BANNER",
+      resourceId: id,
+      description: `Updated homepage banner "${result.title}"`,
+      request: audit.request,
+      metadata: {
+        updatedFields: Object.keys(input),
+        isActive: result.isActive,
+        sortOrder: result.sortOrder,
+      },
+    });
+  }
+
   return toBannerResponse(result);
 }
 
-export async function deleteHomepageBanner(id: string) {
+export async function deleteHomepageBanner(
+  id: string,
+  audit?: HomepageAuditContext,
+) {
   if (!ObjectId.isValid(id)) {
     throw new HomepageManagementError("Invalid banner reference.");
   }
 
   const collection = await getCollection<HomepageBanner>("store_banners");
-  const result = await collection.deleteOne({ _id: new ObjectId(id) });
+  const deleted = await collection.findOneAndDelete({ _id: new ObjectId(id) });
 
-  if (result.deletedCount === 0) {
+  if (!deleted) {
     throw new HomepageManagementError("Banner not found.", 404);
+  }
+
+  if (audit) {
+    await writeAdminAuditLog({
+      actorUserId: audit.actorUserId,
+      action: "HOMEPAGE_BANNER_DELETED",
+      resourceType: "BANNER",
+      resourceId: id,
+      description: `Deleted homepage banner "${deleted.title}"`,
+      request: audit.request,
+      metadata: {
+        title: deleted.title,
+      },
+    });
   }
 }
 
@@ -116,7 +200,10 @@ export async function getTopSellingProductIds() {
   return settings?.productIds.map((id) => id.toString()) ?? [];
 }
 
-export async function saveTopSellingProducts(productIds: string[]) {
+export async function saveTopSellingProducts(
+  productIds: string[],
+  audit?: HomepageAuditContext,
+) {
   if (
     productIds.length > 12 ||
     productIds.some((id) => !ObjectId.isValid(id)) ||
@@ -151,6 +238,20 @@ export async function saveTopSellingProducts(productIds: string[]) {
     },
     { upsert: true },
   );
+
+  if (audit) {
+    await writeAdminAuditLog({
+      actorUserId: audit.actorUserId,
+      action: "HOMEPAGE_TOP_SELLING_UPDATED",
+      resourceType: "HOMEPAGE_SETTINGS",
+      resourceId: "top-selling",
+      description: `Updated top-selling homepage products (${productIds.length} selected)`,
+      request: audit.request,
+      metadata: {
+        productCount: productIds.length,
+      },
+    });
+  }
 
   return productIds;
 }

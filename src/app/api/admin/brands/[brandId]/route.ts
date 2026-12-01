@@ -1,4 +1,3 @@
-﻿
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
@@ -21,15 +20,22 @@ type RouteContext = {
   params: Promise<{ brandId: string }>;
 };
 
+function noStoreJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store, max-age=0" },
+  });
+}
+
 async function authorizeAdmin(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
 
   if (!user) {
     return {
       authorized: false as const,
-      response: NextResponse.json(
+      response: noStoreJson(
         { success: false, message: "Authentication required" },
-        { status: 401 }
+        401
       ),
     };
   }
@@ -37,14 +43,14 @@ async function authorizeAdmin(request: NextRequest) {
   if (!hasAdminAccess(user)) {
     return {
       authorized: false as const,
-      response: NextResponse.json(
+      response: noStoreJson(
         { success: false, message: "Admin access required" },
-        { status: 403 }
+        403
       ),
     };
   }
 
-  return { authorized: true as const };
+  return { authorized: true as const, user };
 }
 
 export async function PATCH(
@@ -62,31 +68,35 @@ export async function PATCH(
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
+      return noStoreJson(
         { success: false, message: "Invalid JSON body" },
-        { status: 400 }
+        400
       );
     }
 
     const validation = updateBrandSchema.safeParse(body);
 
     if (!validation.success) {
-      return NextResponse.json(
+      return noStoreJson(
         {
           success: false,
           message: "Validation failed",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        400
       );
     }
 
     const brand = await updateBrand(
       brandId,
-      validation.data
+      validation.data,
+      {
+        actorUserId: auth.user.id,
+        request,
+      }
     );
 
-    return NextResponse.json({
+    return noStoreJson({
       success: true,
       message: "Brand updated successfully",
       data: brand,
@@ -106,9 +116,12 @@ export async function DELETE(
 
     const { brandId } = await context.params;
 
-    const result = await deleteBrand(brandId);
+    const result = await deleteBrand(brandId, {
+      actorUserId: auth.user.id,
+      request,
+    });
 
-    return NextResponse.json({
+    return noStoreJson({
       success: true,
       message: "Brand deleted successfully",
       data: result,
@@ -117,6 +130,3 @@ export async function DELETE(
     return apiErrorResponse(error, error instanceof BrandError ? error : undefined);
   }
 }
-
-
-

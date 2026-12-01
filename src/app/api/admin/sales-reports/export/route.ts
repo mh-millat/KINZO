@@ -1,11 +1,19 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUser, hasAdminAccess } from "@/lib/auth/auth-guard.service";
 import { apiErrorResponse } from "@/lib/api-error";
+import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
 import { getAdminSalesReportExportRows } from "@/lib/admin/admin-sales-reports.service";
 import { adminSalesReportFilterSchema } from "@/lib/admin/admin-sales-reports-validation.schema";
 
 export const runtime = "nodejs";
+
+function noStoreJson(body: unknown, status = 200) {
+    return NextResponse.json(body, {
+        status,
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+}
 
 function escapeCsvCell(value: unknown): string {
     let text = value instanceof Date
@@ -13,7 +21,7 @@ function escapeCsvCell(value: unknown): string {
         : String(value ?? "");
 
     // Prevent spreadsheet formula injection.
-    if (/^[\s]*[=+\-@]/.test(text)) {
+    if (/^[\s]*[=+\-@]/.test(text) || /^[\t\r]/.test(text)) {
         text = `'${text}`;
     }
 
@@ -25,16 +33,16 @@ export async function GET(request: NextRequest) {
         const user = await getAuthenticatedUser(request);
 
         if (!user) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Authentication required" },
-                { status: 401 }
+                401
             );
         }
 
         if (!hasAdminAccess(user)) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Admin access required" },
-                { status: 403 }
+                403
             );
         }
 
@@ -43,17 +51,33 @@ export async function GET(request: NextRequest) {
         );
 
         if (!parsed.success) {
-            return NextResponse.json(
+            return noStoreJson(
                 {
                     success: false,
                     message: "Invalid sales report filters",
                     errors: parsed.error.flatten(),
                 },
-                { status: 400 }
+                400
             );
         }
 
-        const rows = await getAdminSalesReportExportRows(parsed.data);
+        const { rows, truncated } = await getAdminSalesReportExportRows(parsed.data);
+
+        await writeAdminAuditLog({
+            actorUserId: user.id,
+            action: "SALES_REPORT_EXPORTED",
+            resourceType: "SALES_REPORT",
+            resourceId: parsed.data.range,
+            description: `Exported sales report CSV (${parsed.data.range}, ${rows.length} rows)`,
+            request,
+            metadata: {
+                range: parsed.data.range,
+                fromDate: parsed.data.fromDate ?? null,
+                toDate: parsed.data.toDate ?? null,
+                rowCount: rows.length,
+                truncated,
+            },
+        });
 
         const headers = [
             "Order Number",
@@ -89,11 +113,11 @@ export async function GET(request: NextRequest) {
             headers: {
                 "Content-Type": "text/csv; charset=utf-8",
                 "Content-Disposition": `attachment; filename="kinzo-sales-report-${date}.csv"`,
-                "Cache-Control": "no-store",
+                "Cache-Control": "private, no-store, max-age=0",
+                "X-Export-Truncated": truncated ? "true" : "false",
             },
         });
     } catch (error) {
         return apiErrorResponse(error);
     }
 }
-

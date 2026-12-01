@@ -3,20 +3,24 @@ import "server-only";
 import {
   MongoClient,
   type ClientSession,
+  type MongoClientOptions,
 } from "mongodb";
 
 import { env } from "@/lib/config/env";
 
 const globalForMongo = globalThis as typeof globalThis & {
   kinzoMongoClient?: MongoClient;
+  kinzoMongoConnectPromise?: Promise<MongoClient>;
 };
 
-const options = {
-  maxPoolSize: 20,
-  minPoolSize: 0,
-  maxConnecting: 2,
+const options: MongoClientOptions = {
+  maxPoolSize: env.NODE_ENV === "production" ? 50 : 20,
+  minPoolSize: env.NODE_ENV === "production" ? 5 : 0,
+  maxConnecting: 5,
+  maxIdleTimeMS: 60000,
   serverSelectionTimeoutMS: 10000,
   connectTimeoutMS: 10000,
+  socketTimeoutMS: 45000,
   retryReads: true,
   retryWrites: true,
 };
@@ -25,12 +29,19 @@ export const mongoClient =
   globalForMongo.kinzoMongoClient ??
   new MongoClient(env.DATABASE_URL, options);
 
-if (env.NODE_ENV !== "production") {
-  globalForMongo.kinzoMongoClient = mongoClient;
-}
+globalForMongo.kinzoMongoClient = mongoClient;
 
 export async function connectMongo() {
-  await mongoClient.connect();
+  if (!globalForMongo.kinzoMongoConnectPromise) {
+    globalForMongo.kinzoMongoConnectPromise = mongoClient
+      .connect()
+      .catch((error) => {
+        globalForMongo.kinzoMongoConnectPromise = undefined;
+        throw error;
+      });
+  }
+
+  await globalForMongo.kinzoMongoConnectPromise;
   return mongoClient.db(env.MONGODB_DB_NAME);
 }
 

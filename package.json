@@ -12,7 +12,12 @@
     "db:index:categories": "node scripts/create-category-index.mjs",
     "db:index:products-inventory": "node scripts/create-product-inventory-indexes.mjs",
     "db:index:users-email": "node scripts/create-user-email-index.mjs",
-    "db:index:single-owner": "node scripts/create-single-owner-index.mjs"
+    "db:index:single-owner": "node scripts/create-single-owner-index.mjs",
+    "db:index:brands": "node scripts/create-brand-indexes.mjs",
+    "db:index:orders": "node scripts/create-order-indexes.mjs",
+    "db:index:admin-audit": "node scripts/create-admin-audit-indexes.mjs",
+    "db:index:sessions": "node scripts/create-session-indexes.mjs",
+    "db:index:storefront": "node scripts/create-storefront-indexes.mjs"
   },
   "dependencies": {
     "@prisma/orm-mongo": "^8.0.0-rc.25",
@@ -25,6 +30,7 @@
     "jose": "^6.2.18",
     "lucide-react": "^1.80.0",
     "mongodb": "^7.9.1",
+    "motion": "^14.14.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.3.0",

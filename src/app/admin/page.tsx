@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import {
   Package,
   ShoppingBag,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { getAdminDashboardMetrics, getRecentAdminOrders } from "@/lib/admin/admin-dashboard.service";
+import { MotionFadeIn } from "@/components/shared/motion-primitives";
 
 const numberFormatter = new Intl.NumberFormat("en-BD");
 const dateFormatter = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short" });
@@ -53,23 +54,21 @@ function getStatusClass(status: string, type: "order" | "payment") {
     normalized === "DELIVERED" ||
     normalized === "COMPLETED"
   ) {
-    return "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
-  }
-
-  if (normalized === "PENDING" || normalized === "PROCESSING") {
-    return "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+    return "border-primary/30 bg-primary/15 text-primary";
   }
 
   if (
+    normalized === "PENDING" ||
+    normalized === "PROCESSING" ||
     normalized === "CANCELLED" ||
     normalized === "FAILED" ||
     normalized === "REJECTED"
   ) {
-    return "border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-400";
+    return "border-secondary/30 bg-secondary/15 text-secondary";
   }
 
   if (type === "order") {
-    return "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400";
+    return "border-primary/25 bg-primary/10 text-primary";
   }
 
   return "border-border bg-muted text-muted-foreground";
@@ -95,20 +94,24 @@ export default async function AdminPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <section className="relative overflow-hidden rounded-2xl bg-primary p-6 text-white sm:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <p className="text-sm font-medium text-white/75">KINZO STORE MANAGEMENT</p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Welcome to your dashboard</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-white/80 sm:text-base">
-            Manage your products, orders, customers and store operations from one place.
-          </p>
-        </div>
-        <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border-[35px] border-white/10" />
-        <div className="pointer-events-none absolute -bottom-28 right-24 h-64 w-64 rounded-full border-[35px] border-white/10" />
-        <div className="absolute bottom-6 right-6 hidden h-14 w-14 items-center justify-center rounded-2xl bg-white/15 sm:flex">
-          <ArrowUpRight size={28} />
-        </div>
-      </section>
+      <MotionFadeIn>
+        <section className="glass-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-card to-secondary/10 p-6 sm:p-8">
+          <div className="relative z-10 max-w-2xl">
+            <span className="inline-flex rounded-full bg-secondary/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-secondary">
+              KINZO STORE MANAGEMENT
+            </span>
+            <h1 className="mt-3 text-2xl font-bold sm:text-3xl">Welcome to your dashboard</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+              Manage your products, orders, customers and store operations from one place.
+            </p>
+          </div>
+          <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border-[35px] border-primary/15" />
+          <div className="pointer-events-none absolute -bottom-28 right-24 h-64 w-64 rounded-full border-[35px] border-secondary/10" />
+          <div className="absolute bottom-6 right-6 hidden h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary sm:flex">
+            <ArrowUpRight size={28} />
+          </div>
+        </section>
+      </MotionFadeIn>
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -123,7 +126,7 @@ export default async function AdminPage() {
           {overviewCards.map((card) => {
             const Icon = card.icon;
             return (
-              <div key={card.title} className="rounded-2xl border border-border bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+              <div key={card.title} className="glass-card rounded-2xl p-5 hover:-translate-y-0.5">
                 <div className="flex items-center justify-between">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <Icon size={21} />
@@ -153,7 +156,7 @@ export default async function AdminPage() {
               <Link
                 key={action.title}
                 href={action.href}
-                className="group flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                className="glass-card group flex min-w-0 items-center gap-4 rounded-2xl p-4 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
                   <Icon size={22} />
@@ -169,7 +172,7 @@ export default async function AdminPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="glass-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">

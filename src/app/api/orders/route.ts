@@ -1,8 +1,9 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
 import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import {
     OrderError,
     createOrder,
@@ -22,6 +23,14 @@ export async function GET(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:orders:list",
+            limit: 60,
+            window: "1 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         const orders = await getUserOrders(user.id);
 
@@ -45,6 +54,14 @@ export async function POST(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:orders:create",
+            limit: 10,
+            window: "10 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         let body: unknown;
 

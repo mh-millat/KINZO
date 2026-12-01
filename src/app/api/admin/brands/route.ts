@@ -1,4 +1,3 @@
-﻿
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
@@ -17,15 +16,22 @@ import { createBrandSchema } from "@/lib/brand/brand-validation.schema";
 
 export const runtime = "nodejs";
 
+function noStoreJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store, max-age=0" },
+  });
+}
+
 async function authorizeAdmin(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
 
   if (!user) {
     return {
       authorized: false as const,
-      response: NextResponse.json(
+      response: noStoreJson(
         { success: false, message: "Authentication required" },
-        { status: 401 }
+        401
       ),
     };
   }
@@ -33,14 +39,14 @@ async function authorizeAdmin(request: NextRequest) {
   if (!hasAdminAccess(user)) {
     return {
       authorized: false as const,
-      response: NextResponse.json(
+      response: noStoreJson(
         { success: false, message: "Admin access required" },
-        { status: 403 }
+        403
       ),
     };
   }
 
-  return { authorized: true as const };
+  return { authorized: true as const, user };
 }
 
 export async function GET(request: NextRequest) {
@@ -50,7 +56,7 @@ export async function GET(request: NextRequest) {
 
     const brands = await getBrands();
 
-    return NextResponse.json({
+    return noStoreJson({
       success: true,
       data: brands,
     });
@@ -69,40 +75,39 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
+      return noStoreJson(
         { success: false, message: "Invalid JSON body" },
-        { status: 400 }
+        400
       );
     }
 
     const validation = createBrandSchema.safeParse(body);
 
     if (!validation.success) {
-      return NextResponse.json(
+      return noStoreJson(
         {
           success: false,
           message: "Validation failed",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        400
       );
     }
 
-    const brand = await createBrand(validation.data);
+    const brand = await createBrand(validation.data, {
+      actorUserId: auth.user.id,
+      request,
+    });
 
-    return NextResponse.json(
+    return noStoreJson(
       {
         success: true,
         message: "Brand created successfully",
         data: brand,
       },
-      { status: 201 }
+      201
     );
   } catch (error) {
     return apiErrorResponse(error, error instanceof BrandError ? error : undefined);
   }
 }
-
-
-
-

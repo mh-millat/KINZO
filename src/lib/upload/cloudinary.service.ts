@@ -104,7 +104,20 @@ async function checkUploadLimit(userId: string): Promise<void> {
     }
   } catch (error) {
     if (error instanceof ProductImageUploadError) {
+      if (error.statusCode === 503 && env.NODE_ENV !== "production") {
+        console.warn(
+          `[KINZO upload] Upstash Redis unavailable; bypassing upload rate limit in ${env.NODE_ENV}.`,
+        );
+        return;
+      }
       throw error;
+    }
+
+    if (env.NODE_ENV !== "production") {
+      console.warn(
+        `[KINZO upload] Upstash Redis error; bypassing upload rate limit in ${env.NODE_ENV}.`,
+      );
+      return;
     }
 
     throw new ProductImageUploadError(

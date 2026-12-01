@@ -1,8 +1,9 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
 import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import {
   CartError,
   removeCartItem,
@@ -29,6 +30,14 @@ export async function DELETE(
         { status: 401 }
       );
     }
+
+    const rateLimited = await enforceRateLimit(request, {
+      prefix: "kinzo:cart",
+      limit: 60,
+      window: "1 m",
+      identifier: `user:${user.id}`,
+    });
+    if (rateLimited) return rateLimited;
 
     const { cartItemId } = await context.params;
 

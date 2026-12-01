@@ -1,9 +1,9 @@
-﻿
 "use client";
 
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { MotionFadeIn } from "@/components/shared/motion-primitives";
 import { showError } from "@/lib/sweetalert";
 
 function LoginForm() {
@@ -48,11 +48,12 @@ function LoginForm() {
             text: googleErrorMessages[googleError] || "Google Login failed. Please try again.",
         });
     }, [googleError, router, searchParams]);
+
     async function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setLoading(true);
 
-        let failureMessage = "Login is temporarily unavailable. Please try again."
+        let failureMessage = "Login is temporarily unavailable. Please try again.";
 
         try {
             const response = await fetch("/api/auth/login", {
@@ -73,7 +74,7 @@ function LoginForm() {
             if (!response.ok || !data?.success) {
                 failureMessage = response.status === 401
                     ? "Email or password is incorrect. Please try again."
-                    : "Login is temporarily unavailable. Please try again."; 
+                    : "Login is temporarily unavailable. Please try again.";
                 throw new Error("LOGIN_FAILED");
             }
 
@@ -93,7 +94,7 @@ function LoginForm() {
                 ? requestedNext
                 : isAdmin
                     ? "/admin"
-                    : "/account";
+                    : "/";
 
             router.replace(destination);
             router.refresh();
@@ -108,106 +109,111 @@ function LoginForm() {
     }
 
     return (
-        <main className="flex min-h-[75vh] items-center justify-center bg-background px-4 py-12 text-foreground">
-            <section className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-lg sm:p-8">
-                <div className="mb-8 text-center">
-                    <Link href="/" className="text-3xl font-bold tracking-tight">
-                        KINZO
-                    </Link>
+        <main className="flex min-h-[75vh] items-center justify-center bg-background px-4 py-10 text-foreground">
+            <MotionFadeIn className="w-full max-w-md">
+                <section className="glass-card rounded-2xl p-6 sm:p-8">
+                    <div className="mb-6 text-center">
+                        <Link href="/" className="inline-flex items-center gap-2">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-sm font-bold text-white shadow-sm">
+                                K
+                            </span>
+                            <span className="text-2xl font-bold tracking-tight">KINZO</span>
+                        </Link>
 
-                    <h1 className="mt-6 text-2xl font-bold">
-                        Welcome Back
-                    </h1>
+                        <h1 className="mt-4 text-xl font-bold">
+                            Welcome Back
+                        </h1>
 
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Login to your KINZO account.
-                    </p>
-                </div>
-
-                <form onSubmit={handleLogin} className="space-y-5">
-                    <div>
-                        <label htmlFor="email" className="mb-2 block text-sm font-medium">
-                            Email Address
-                        </label>
-
-                        <input
-                            id="email"
-                            type="email"
-                            autoComplete="email"
-                            placeholder="Enter your email"
-                            value={email}
-                            onChange={(event) => setEmail(event.target.value)}
-                            required
-                            maxLength={254}
-                            className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                        />
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Login to your KINZO account.
+                        </p>
                     </div>
 
-                    <div>
-                        <label htmlFor="password" className="mb-2 block text-sm font-medium">
-                            Password
-                        </label>
+                    <form onSubmit={handleLogin} className="space-y-4">
+                        <div>
+                            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                                Email Address
+                            </label>
 
-                        <div className="relative">
                             <input
-                                id="password"
-                                type={showPassword ? "text" : "password"}
-                                autoComplete="current-password"
-                                placeholder="Enter your password"
-                                value={password}
-                                onChange={(event) => setPassword(event.target.value)}
+                                id="email"
+                                type="email"
+                                autoComplete="email"
+                                placeholder="Enter your email"
+                                value={email}
+                                onChange={(event) => setEmail(event.target.value)}
                                 required
-                                maxLength={72}
-                                className="w-full rounded-lg border border-border bg-background px-4 py-3 pr-16 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                                maxLength={254}
+                                className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                             />
-
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword((previous) => !previous)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-primary hover:opacity-70"
-                                aria-label={showPassword ? "Hide password" : "Show password"}
-                            >
-                                {showPassword ? "Hide" : "Show"}
-                            </button>
                         </div>
+
+                        <div>
+                            <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                                Password
+                            </label>
+
+                            <div className="relative">
+                                <input
+                                    id="password"
+                                    type={showPassword ? "text" : "password"}
+                                    autoComplete="current-password"
+                                    placeholder="Enter your password"
+                                    value={password}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                    required
+                                    maxLength={72}
+                                    className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 pr-16 text-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword((previous) => !previous)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary hover:text-secondary"
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
+                            </div>
+                        </div>
+
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="w-full rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {loading ? "Logging in..." : "Login"}
+                        </button>
+                    </form>
+
+                    <div className="my-5 flex items-center gap-3">
+                        <div className="h-px flex-1 bg-border" />
+                        <span className="text-[11px] text-muted-foreground">OR</span>
+                        <div className="h-px flex-1 bg-border" />
                     </div>
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    <a
+                        href="/api/auth/google"
+                        className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-background/50 px-5 py-2.5 text-xs font-semibold transition hover:border-primary/40 hover:bg-muted"
                     >
-                        {loading ? "Logging in..." : "Login"}
-                    </button>
-                </form>
+                        <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
+                            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" transform="translate(0 4)" />
+                            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.25 5.62c4.23-3.91 6.67-9.67 6.67-17.27Z" />
+                            <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.95 23.95 0 0 0 0 21.56l7.98-6.19Z" transform="translate(0 4)" />
+                            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.25-5.62c-2.01 1.35-4.59 2.15-8.66 2.15-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 43.62 14.62 48 24 48Z" transform="translate(0 -4)" />
+                        </svg>
 
-                <div className="my-6 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground">OR</span>
-                    <div className="h-px flex-1 bg-border" />
-                </div>
+                        Continue with Google
+                    </a>
 
-                <a
-                    href="/api/auth/google"
-                    className="flex w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-5 py-3 text-sm font-semibold transition hover:bg-muted"
-                >
-                    <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
-                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" transform="translate(0 4)" />
-                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.25 5.62c4.23-3.91 6.67-9.67 6.67-17.27Z" />
-                        <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.95 23.95 0 0 0 0 21.56l7.98-6.19Z" transform="translate(0 4)" />
-                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.25-5.62c-2.01 1.35-4.59 2.15-8.66 2.15-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 43.62 14.62 48 24 48Z" transform="translate(0 -4)" />
-                    </svg>
-
-                    Continue with Google
-                </a>
-
-                <p className="mt-6 text-center text-sm text-muted-foreground">
-                    Don't have an account?{" "}
-                    <Link href="/register" className="font-semibold text-primary hover:underline">
-                        Register
-                    </Link>
-                </p>
-            </section>
+                    <p className="mt-5 text-center text-xs text-muted-foreground">
+                        Don&apos;t have an account?{" "}
+                        <Link href="/register" className="font-semibold text-primary hover:underline">
+                            Register
+                        </Link>
+                    </p>
+                </section>
+            </MotionFadeIn>
         </main>
     );
 }
@@ -217,7 +223,7 @@ export default function LoginPage() {
         <Suspense
             fallback={
                 <main className="flex min-h-screen items-center justify-center">
-                    <p className="text-sm text-muted-foreground">Loading login...</p>
+                    <p className="text-xs text-muted-foreground">Loading login...</p>
                 </main>
             }
         >
@@ -225,4 +231,3 @@ export default function LoginPage() {
         </Suspense>
     );
 }
-

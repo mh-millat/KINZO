@@ -1,7 +1,9 @@
-﻿import "server-only";
+import "server-only";
 
 import { getCollection } from "@/lib/database";
 import type { AdminSalesReportFilter } from "./admin-sales-reports-validation.schema";
+
+const EXPORT_ROW_LIMIT = 10000;
 
 type DateRange = {
     start: Date;
@@ -116,7 +118,6 @@ export async function getAdminSalesReport(filter: AdminSalesReportFilter) {
     const orderMatch = getOrderMatch(range);
 
     const orders = await getCollection("orders");
-    const orderItems = await getCollection("order_items");
 
     const paidMatch = {
         ...orderMatch,
@@ -250,35 +251,26 @@ export async function getAdminSalesReport(filter: AdminSalesReportFilter) {
             { $sort: { _id: 1 } },
         ]).toArray(),
 
-        orderItems.aggregate<ProductAggregate>([
+        orders.aggregate<ProductAggregate>([
+            { $match: paidMatch },
             {
                 $lookup: {
-                    from: "orders",
-                    localField: "orderId",
-                    foreignField: "_id",
-                    as: "order",
+                    from: "order_items",
+                    localField: "_id",
+                    foreignField: "orderId",
+                    as: "items",
                 },
             },
-            { $unwind: "$order" },
-            {
-                $match: {
-                    "order.paymentStatus": "PAID",
-                    "order.status": { $ne: "CANCELLED" },
-                    "order.placedAt": {
-                        $gte: range.start,
-                        $lt: range.end,
-                    },
-                },
-            },
+            { $unwind: "$items" },
             {
                 $group: {
                     _id: {
-                        productId: { $ifNull: ["$productId", null] },
-                        name: "$productNameSnapshot",
+                        productId: { $ifNull: ["$items.productId", null] },
+                        name: "$items.productNameSnapshot",
                     },
-                    quantity: { $sum: "$quantity" },
-                    revenueMinor: { $sum: "$lineTotalMinor" },
-                    orderCount: { $addToSet: "$orderId" },
+                    quantity: { $sum: "$items.quantity" },
+                    revenueMinor: { $sum: "$items.lineTotalMinor" },
+                    orderCount: { $addToSet: "$_id" },
                 },
             },
             {
@@ -342,11 +334,11 @@ export async function getAdminSalesReport(filter: AdminSalesReportFilter) {
 
 export async function getAdminSalesReportExportRows(
     filter: AdminSalesReportFilter
-): Promise<AdminSalesReportExportOrder[]> {
+): Promise<{ rows: AdminSalesReportExportOrder[]; truncated: boolean }> {
     const range = getDateRange(filter);
     const orders = await getCollection("orders");
 
-    return orders
+    const results = await orders
         .find<AdminSalesReportExportOrder>(
             getOrderMatch(range),
             {
@@ -365,6 +357,13 @@ export async function getAdminSalesReportExportRows(
             }
         )
         .sort({ placedAt: -1 })
-        .limit(10000)
+        .limit(EXPORT_ROW_LIMIT + 1)
         .toArray();
+
+    const truncated = results.length > EXPORT_ROW_LIMIT;
+
+    return {
+        rows: truncated ? results.slice(0, EXPORT_ROW_LIMIT) : results,
+        truncated,
+    };
 }

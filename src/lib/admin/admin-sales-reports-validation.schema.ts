@@ -1,4 +1,6 @@
-﻿import { z } from "zod";
+import { z } from "zod";
+
+const MAX_CUSTOM_RANGE_DAYS = 366;
 
 const dateSchema = z
     .string()
@@ -22,12 +24,26 @@ export const adminSalesReportFilterSchema = z.object({
         });
     }
 
-    if (data.fromDate && data.toDate && data.fromDate > data.toDate) {
-        context.addIssue({
-            code: "custom",
-            path: ["toDate"],
-            message: "End date cannot be earlier than start date",
-        });
+    if (data.fromDate && data.toDate) {
+        if (data.fromDate > data.toDate) {
+            context.addIssue({
+                code: "custom",
+                path: ["toDate"],
+                message: "End date cannot be earlier than start date",
+            });
+        } else {
+            const fromMs = Date.parse(`${data.fromDate}T00:00:00.000Z`);
+            const toMs = Date.parse(`${data.toDate}T00:00:00.000Z`);
+            const spanDays = Math.floor((toMs - fromMs) / (24 * 60 * 60 * 1000)) + 1;
+
+            if (spanDays > MAX_CUSTOM_RANGE_DAYS) {
+                context.addIssue({
+                    code: "custom",
+                    path: ["toDate"],
+                    message: `Custom date range cannot exceed ${MAX_CUSTOM_RANGE_DAYS} days`,
+                });
+            }
+        }
     }
 
     if (data.range !== "custom" && (data.fromDate || data.toDate)) {

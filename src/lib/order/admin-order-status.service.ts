@@ -430,6 +430,33 @@ export async function updateAdminOrder(
                             { session }
                         );
                     }
+
+                    if (order.paymentStatus !== "PAID") {
+                        update.paymentStatus = "PAID";
+                        update.paidAt = now;
+                        metadata.paymentStatusUpdated = "PAID";
+
+                        if (payment.status !== "PAID") {
+                            const paymentUpdate = await payments.updateOne(
+                                { _id: payment._id, orderId: id },
+                                {
+                                    $set: {
+                                        status: "PAID",
+                                        paidAt: now,
+                                        updatedAt: now,
+                                    },
+                                },
+                                { session }
+                            );
+
+                            if (paymentUpdate.matchedCount !== 1) {
+                                throw new AdminOrderError(
+                                    "Payment status update failed",
+                                    409
+                                );
+                            }
+                        }
+                    }
                 }
 
                 update.deliveredAt = now;

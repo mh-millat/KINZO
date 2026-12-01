@@ -1,48 +1,65 @@
-
 @import "tailwindcss";
 
 /* Enable class-based dark mode */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* KINZO Brand Colors */
+/* KINZO Brand Colors — Midnight Obsidian & Warm Amber Gold */
 :root {
   color-scheme: light;
 
-  --primary: #5E17EB;
-  --secondary: #FF7A00;
+  --primary: #6C47FF;
+  --primary-foreground: #ffffff;
+  --secondary: #F59E0B;
+  --secondary-foreground: #0D0F14;
 
   /* Light Theme */
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f7fb;
+  --foreground: #12141c;
 
-  --card: #ffffff;
-  --muted: #f5f5f5;
-  --border: #e5e5e5;
+  --card: rgba(255, 255, 255, 0.82);
+  --muted: #eceef5;
+  --muted-foreground: #5a6075;
+  --border: rgba(108, 71, 255, 0.14);
+  --destructive: #F59E0B;
+  --destructive-foreground: #0D0F14;
 }
 
-/* Dark Theme */
+/* Dark Theme (Default Midnight Obsidian Base) */
 .dark {
   color-scheme: dark;
 
-  --background: #111111;
-  --foreground: #ededed;
+  --primary: #6C47FF;
+  --primary-foreground: #ffffff;
+  --secondary: #F59E0B;
+  --secondary-foreground: #0D0F14;
 
-  --card: #1a1a1a;
-  --muted: #242424;
-  --border: #333333;
+  --background: #0D0F14;
+  --foreground: #F3F4F8;
+
+  --card: rgba(21, 25, 34, 0.74);
+  --muted: #151922;
+  --muted-foreground: #9CA3B8;
+  --border: rgba(255, 255, 255, 0.09);
+  --destructive: #F59E0B;
+  --destructive-foreground: #0D0F14;
 }
 
 /* Tailwind CSS Theme */
 @theme inline {
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
   --color-card: var(--card);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 
   --font-sans: var(--font-poppins);
 }
@@ -50,6 +67,58 @@
 /* Global Styles */
 body {
   background: var(--background);
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(108, 71, 255, 0.13), transparent 36%),
+    radial-gradient(circle at 88% 8%, rgba(245, 158, 11, 0.09), transparent 32%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-poppins), sans-serif;
+}
+
+/* Reusable Glassy Surfaces */
+.glass-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 8px 28px -12px rgba(5, 6, 15, 0.5),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(108, 71, 255, 0.42);
+  box-shadow:
+    0 14px 34px -14px rgba(108, 71, 255, 0.28),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+.glass-nav {
+  background: rgba(21, 25, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 10px 30px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+}
+
+:root:not(.dark) .glass-nav {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(108, 71, 255, 0.14);
+  box-shadow:
+    0 10px 28px -14px rgba(18, 20, 28, 0.14),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card,
+  .glass-card:hover {
+    transition: none;
+    transform: none;
+  }
 }

@@ -2,6 +2,20 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 
+const cspDirectives = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com",
+  "font-src 'self' data:",
+  "connect-src 'self' https://res.cloudinary.com https://accounts.google.com",
+  "frame-ancestors 'none'",
+  "form-action 'self' https://accounts.google.com",
+  "base-uri 'self'",
+  "object-src 'none'",
+  ...(isProduction ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
 
@@ -18,6 +32,10 @@ const nextConfig: NextConfig = {
 
   async headers() {
     const securityHeaders = [
+      {
+        key: "Content-Security-Policy",
+        value: cspDirectives,
+      },
       {
         key: "X-Content-Type-Options",
         value: "nosniff",

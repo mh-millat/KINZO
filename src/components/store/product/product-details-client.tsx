@@ -1,7 +1,6 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import {
     ShoppingCart,
@@ -14,6 +13,7 @@ import {
     showSuccess,
     showErrorToast,
 } from "@/lib/sweetalert";
+import { addGuestCartItem } from "@/lib/cart/guest-cart.client";
 
 type ProductImage = {
     imageUrl: string;
@@ -55,9 +55,6 @@ export default function ProductDetailsClient({
 }: {
     product: ProductDetails;
 }) {
-    const router = useRouter();
-    const pathname = usePathname();
-
     const [selectedVariantId, setSelectedVariantId] = useState("");
     const [quantity, setQuantity] = useState(1);
     const [activeImage, setActiveImage] = useState(0);
@@ -139,15 +136,34 @@ export default function ProductDetailsClient({
             const data = await response.json().catch(() => null);
 
             if (response.status === 401) {
-                router.push(
-                    `/login?next=${encodeURIComponent(pathname || "/")}`,
-                );
+                addGuestCartItem({
+                    productId: product.id,
+                    ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
+                    quantity,
+                    unitPriceMinor: currentPrice,
+                    productNameSnapshot: selectedVariant
+                        ? `${product.name} (${selectedVariant.name})`
+                        : product.name,
+                    imageSnapshot: currentImages[0]?.imageUrl ?? null,
+                    availableQty,
+                });
+                await showSuccess({
+                    title: "Added to cart",
+                    text: "Saved to your guest cart. Sign in at checkout to place your order.",
+                });
+                window.dispatchEvent(new Event("kinzo:cart-updated"));
                 return;
             }
 
             if (!response.ok || !data?.success) {
                 throw new Error("CART_REQUEST_FAILED");
             }
+
+            window.dispatchEvent(
+                new CustomEvent("kinzo:cart-updated", {
+                    detail: { count: data?.cart?.totalItems },
+                }),
+            );
 
             await showSuccess({
                 title: "Added to cart",
@@ -164,23 +180,23 @@ export default function ProductDetailsClient({
     }
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-8 text-foreground sm:px-6 lg:px-8 lg:py-12">
-            <nav className="mb-6 text-sm text-muted-foreground">
+        <div className="mx-auto max-w-6xl px-4 py-6 text-foreground sm:px-6 lg:py-8">
+            <nav className="mb-4 text-[11px] text-muted-foreground">
                 <a href="/" className="transition hover:text-primary">Home</a>
-                <span className="mx-2">/</span>
+                <span className="mx-1.5">/</span>
                 <a
                     href={`/categories/${encodeURIComponent(product.category.slug)}`}
                     className="transition hover:text-primary"
                 >
                     {product.category.name}
                 </a>
-                <span className="mx-2">/</span>
+                <span className="mx-1.5">/</span>
                 <span className="text-foreground">{product.name}</span>
             </nav>
 
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+            <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
                 <section>
-                    <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-card">
+                    <div className="glass-card relative aspect-square overflow-hidden rounded-2xl">
                         {currentImages[activeImage] ? (
                             <Image
                                 src={currentImages[activeImage].imageUrl}
@@ -228,40 +244,40 @@ export default function ProductDetailsClient({
                     )}
                 </section>
 
-                <section className="min-w-0">
-                    <span className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <section className="glass-card min-w-0 rounded-2xl p-5 sm:p-6">
+                    <span className="inline-flex rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                         {product.category.name}
                     </span>
 
-                    <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+                    <h1 className="mt-3 text-xl font-bold tracking-tight sm:text-2xl">
                         {product.name}
                     </h1>
 
                     {product.shortDescription && (
-                        <p className="mt-4 leading-7 text-muted-foreground">
+                        <p className="mt-2.5 text-xs leading-5 text-muted-foreground sm:text-sm">
                             {product.shortDescription}
                         </p>
                     )}
 
-                    <div className="mt-6 flex flex-wrap items-baseline gap-3">
-                        <span className="text-3xl font-bold text-primary">
+                    <div className="mt-4 flex flex-wrap items-baseline gap-2.5">
+                        <span className="text-2xl font-bold text-primary">
                             {formatPrice(currentPrice)}
                         </span>
                         {comparePrice !== null && comparePrice > currentPrice && (
-                            <span className="text-lg text-muted-foreground line-through">
+                            <span className="text-sm text-muted-foreground line-through">
                                 {formatPrice(comparePrice)}
                             </span>
                         )}
                         {product.hasVariants && (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground">
                                 {selectedVariant ? "Selected option" : "Starting price"}
                             </span>
                         )}
                     </div>
 
                     {product.hasVariants && (
-                        <div className="mt-8">
-                            <h2 className="mb-3 text-sm font-semibold">
+                        <div className="mt-5">
+                            <h2 className="mb-2 text-xs font-semibold text-foreground">
                                 Choose an option
                             </h2>
                             <div className="flex flex-wrap gap-2">
@@ -278,15 +294,15 @@ export default function ProductDetailsClient({
                                             disabled={unavailable}
                                             onClick={() => selectVariant(variant.id)}
                                             aria-pressed={selected}
-                                            className={`rounded-xl border px-4 py-3 text-sm font-medium transition ${
+                                            className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
                                                 selected
-                                                    ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/15"
-                                                    : "border-border bg-card hover:border-primary/50"
+                                                    ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/15"
+                                                    : "border-border bg-background/50 hover:border-primary/50"
                                             } disabled:cursor-not-allowed disabled:opacity-40`}
                                         >
-                                            <span className="flex items-center gap-2">
+                                            <span className="flex items-center gap-1.5">
                                                 {variant.name}
-                                                {selected && <Check className="h-4 w-4" />}
+                                                {selected && <Check className="h-3.5 w-3.5" />}
                                             </span>
                                         </button>
                                     );
@@ -295,11 +311,11 @@ export default function ProductDetailsClient({
                         </div>
                     )}
 
-                    <div className="mt-6 flex items-center gap-2 text-sm">
+                    <div className="mt-4 flex items-center gap-2 text-xs">
                         {canAdd ? (
                             <>
-                                <span className="h-2 w-2 rounded-full bg-green-500" />
-                                <span className="font-medium text-green-600">
+                                <span className="h-2 w-2 rounded-full bg-secondary" />
+                                <span className="font-medium text-secondary">
                                     {availableQty <= 5
                                         ? `Only ${availableQty} left`
                                         : "In stock"}
@@ -317,28 +333,28 @@ export default function ProductDetailsClient({
                         )}
                     </div>
 
-                    <div className="mt-7 flex flex-wrap items-center gap-4">
-                        <div className="flex h-12 items-center rounded-xl border border-border">
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                        <div className="flex h-10 items-center rounded-xl border border-border bg-background/50">
                             <button
                                 type="button"
                                 onClick={() => setQuantity((value) => Math.max(1, value - 1))}
                                 disabled={quantity <= 1 || adding}
-                                className="flex h-full w-11 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
+                                className="flex h-full w-9 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
                                 aria-label="Decrease quantity"
                             >
-                                <Minus className="h-4 w-4" />
+                                <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="min-w-9 text-center text-sm font-semibold">
+                            <span className="min-w-8 text-center text-xs font-semibold">
                                 {quantity}
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setQuantity((value) => Math.min(availableQty, value + 1))}
                                 disabled={!canAdd || quantity >= availableQty || adding}
-                                className="flex h-full w-11 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
+                                className="flex h-full w-9 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
                                 aria-label="Increase quantity"
                             >
-                                <Plus className="h-4 w-4" />
+                                <Plus className="h-3.5 w-3.5" />
                             </button>
                         </div>
 
@@ -346,15 +362,15 @@ export default function ProductDetailsClient({
                             type="button"
                             onClick={handleAddToCart}
                             disabled={adding || !canAdd}
-                            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:min-w-52"
+                            className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:min-w-44"
                         >
-                            <ShoppingCart className="h-4 w-4" />
+                            <ShoppingCart className="h-3.5 w-3.5" />
                             {adding ? "Adding..." : "Add to Cart"}
                         </button>
                     </div>
 
-                    <div className="mt-10 border-t border-border pt-7">
-                        <h2 className="text-lg font-semibold">Product details</h2>
+                    <div className="mt-6 border-t border-border pt-5">
+                        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product details</h2>
                         <div className="mt-4 whitespace-pre-line text-sm leading-7 text-muted-foreground">
                             {product.description || "No additional description available."}
                         </div>

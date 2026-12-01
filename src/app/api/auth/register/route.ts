@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { registerSchema } from "@/lib/auth/auth-validation.schema";
 
@@ -12,6 +12,7 @@ import {
 
 import { db } from "@/prisma/db";
 import { env } from "@/lib/config/env";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,13 @@ const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
 
 export async function POST(request: NextRequest) {
     try {
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:auth:register",
+            limit: 5,
+            window: "15 m",
+        });
+        if (rateLimited) return rateLimited;
+
         let body: unknown;
 
         try {

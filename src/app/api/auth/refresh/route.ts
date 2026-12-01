@@ -1,7 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { refreshAuthSession } from "@/lib/auth/auth-refresh.service";
 import { env } from "@/lib/config/env";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,13 @@ const ACCESS_TOKEN_MAX_AGE = 15 * 60;
 
 export async function POST(request: NextRequest) {
   try {
+    const rateLimited = await enforceRateLimit(request, {
+      prefix: "kinzo:auth:refresh",
+      limit: 30,
+      window: "15 m",
+    });
+    if (rateLimited) return rateLimited;
+
     const currentRefreshToken =
       request.cookies.get("kinzo_refresh")?.value;
 

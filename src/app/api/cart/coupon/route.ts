@@ -1,7 +1,8 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import { CouponError } from "@/lib/coupon/coupon.service";
 import { applyCoupon } from "@/lib/coupon/coupon-application.service";
 import { applyCouponSchema } from "@/lib/coupon/coupon-validation.schema";
@@ -24,6 +25,14 @@ export async function POST(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:cart:coupon",
+            limit: 20,
+            window: "10 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         let body: unknown;
 

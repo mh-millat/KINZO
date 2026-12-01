@@ -2,6 +2,7 @@ import "server-only";
 
 import { ObjectId, type Document } from "mongodb";
 import { getCollection, runMongoTransaction } from "@/lib/database";
+import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
 import type {
     AdminManagementListInput,
     AdminRoleUpdateInput,
@@ -88,10 +89,7 @@ export async function updateManagedAdminRole(
     targetUserId: string,
     actorUserId: string,
     input: AdminRoleUpdateInput,
-    requestMeta?: {
-        ipAddress?: string | null;
-        userAgent?: string | null;
-    }
+    request?: Request
 ) {
     if (
         !ObjectId.isValid(targetUserId) ||
@@ -108,13 +106,11 @@ export async function updateManagedAdminRole(
     }
 
     const id = new ObjectId(targetUserId);
-    const actorId = new ObjectId(actorUserId);
     const now = new Date();
 
     return runMongoTransaction(async (session) => {
         const users = await getCollection<ManagedUser>("users");
         const sessions = await getCollection("sessions");
-        const adminLogs = await getCollection("admin_logs");
 
         const target = await users.findOne(
             {
@@ -182,7 +178,7 @@ export async function updateManagedAdminRole(
             );
         }
 
-        await sessions.updateMany(
+        const sessionRevokeResult = await sessions.updateMany(
             {
                 userId: id,
                 revokedAt: null,
@@ -200,27 +196,22 @@ export async function updateManagedAdminRole(
             ? "ADMIN_ROLE_GRANTED"
             : "ADMIN_ROLE_REVOKED";
 
-        await adminLogs.insertOne(
-            {
-                _id: new ObjectId(),
-                adminId: actorId,
-                action,
-                resourceType: "USER",
-                resourceId: id,
-                description: input.role === "ADMIN"
-                    ? `Admin access granted to user ${String(id)}`
-                    : `Admin access revoked from user ${String(id)}`,
-                ipAddress: requestMeta?.ipAddress?.slice(0, 100) ?? null,
-                userAgent: requestMeta?.userAgent?.slice(0, 300) ?? null,
-                metadata: {
-                    previousRole: target.role,
-                    newRole: input.role,
-                    revokedSessionCount: "all active sessions",
-                },
-                createdAt: now,
+        await writeAdminAuditLog({
+            actorUserId,
+            action,
+            resourceType: "USER",
+            resourceId: String(id),
+            description: input.role === "ADMIN"
+                ? `Admin access granted to user ${String(id)}`
+                : `Admin access revoked from user ${String(id)}`,
+            request,
+            metadata: {
+                previousRole: target.role,
+                newRole: input.role,
+                revokedSessionCount: sessionRevokeResult.modifiedCount,
             },
-            { session }
-        );
+            session,
+        });
 
         return {
             id: String(id),

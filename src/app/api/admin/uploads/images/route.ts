@@ -12,6 +12,55 @@ import {
 
 export const runtime = "nodejs";
 
+const MAX_UPLOAD_REQUEST_BYTES = 6 * 1024 * 1024;
+
+async function readBoundedFormData(
+  request: NextRequest,
+  maxBytes: number,
+): Promise<FormData> {
+  if (!request.body) {
+    throw new ProductImageUploadError("Empty upload request.", 400);
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new ProductImageUploadError(
+          "Upload request is too large. Maximum request size is 6 MB.",
+          413,
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  return new Request("http://localhost/upload", {
+    method: "POST",
+    headers: { "content-type": contentType },
+    body: combined,
+  }).formData();
+}
+
 async function authorizeAdmin(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
 
@@ -56,7 +105,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (requestSize > 6 * 1024 * 1024) {
+      if (requestSize > MAX_UPLOAD_REQUEST_BYTES) {
         return NextResponse.json(
           { success: false, message: "Upload request is too large. Maximum request size is 6 MB." },
           { status: 413 },
@@ -64,7 +113,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const formData = await request.formData();
+    const formData = await readBoundedFormData(request, MAX_UPLOAD_REQUEST_BYTES);
     const file = formData.get("file");
 
     if (!(file instanceof File)) {

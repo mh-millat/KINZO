@@ -83,7 +83,10 @@ export default function AdminShell({
   const router = useRouter();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
+
+  const expanded = mobileOpen || hovered;
 
   async function performLogout(endpoint: "/api/auth/logout" | "/api/auth/logout-all") {
     if (logoutLoading) return;
@@ -141,42 +144,57 @@ export default function AdminShell({
   function renderNavigation() {
     return (
       <>
-        <div className="mb-7 flex items-center gap-3 px-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-xl font-bold text-white">
+        <div className="mb-5 flex items-center gap-3 px-1.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-base font-bold text-white shadow-sm">
             K
           </div>
-          <div>
-            <p className="text-xl font-bold tracking-wide">KINZO</p>
-            <p className="text-xs text-muted-foreground">Management Panel</p>
+          <div
+            className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ${
+              expanded ? "w-auto opacity-100" : "w-0 opacity-0"
+            }`}
+          >
+            <p className="text-base font-bold tracking-wide">KINZO</p>
+            <p className="text-[11px] text-muted-foreground">Management Panel</p>
           </div>
         </div>
 
-        <nav aria-label="Admin navigation" className="space-y-6">
+        <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5">
           <div>
-            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Overview
-            </p>
+            {expanded && (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Overview
+              </p>
+            )}
             <Link
               href="/admin"
+              title="Dashboard"
               onClick={() => setMobileOpen(false)}
               aria-current={pathname === "/admin" ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-xs font-medium transition-colors ${
+                expanded ? "" : "justify-center"
+              } ${
                 pathname === "/admin"
-                  ? "bg-primary text-white"
-                  : "text-foreground hover:bg-muted"
+                  ? "bg-primary text-white shadow-sm"
+                  : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
               }`}
             >
-              <LayoutDashboard size={19} />
-              Dashboard
-              <ChevronRight size={16} className="ml-auto" />
+              <LayoutDashboard size={18} className="shrink-0" />
+              {expanded && (
+                <>
+                  <span className="truncate">Dashboard</span>
+                  <ChevronRight size={14} className="ml-auto shrink-0" />
+                </>
+              )}
             </Link>
           </div>
 
           {navigationSections.map((section) => (
             <div key={section.label}>
-              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {section.label}
-              </p>
+              {expanded && (
+                <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {section.label}
+                </p>
+              )}
               <div className="space-y-1">
                 {section.items.map((item) => {
                   const Icon = item.icon;
@@ -186,89 +204,150 @@ export default function AdminShell({
                       <Link
                         key={item.label}
                         href={item.href}
+                        title={item.label}
                         onClick={() => setMobileOpen(false)}
                         aria-current={active ? "page" : undefined}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors ${
-                          active ? "bg-primary text-white" : "text-foreground hover:bg-muted"
+                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                          expanded ? "" : "justify-center"
+                        } ${
+                          active
+                            ? "bg-primary text-white shadow-sm"
+                            : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
                         }`}
                       >
-                        <Icon size={19} />
-                        <span>{item.label}</span>
-                        <ChevronRight size={16} className="ml-auto" />
+                        <Icon size={18} className="shrink-0" />
+                        {expanded && (
+                          <>
+                            <span className="truncate">{item.label}</span>
+                            <ChevronRight size={14} className="ml-auto shrink-0" />
+                          </>
+                        )}
                       </Link>
                     );
                   }
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      disabled
-                      title="This section is not available yet"
-                      className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-muted-foreground opacity-65"
-                    >
-                      <Icon size={19} />
-                      <span>{item.label}</span>
-                      <span className="ml-auto text-[10px]">Soon</span>
-                    </button>
-                  );
+                  return null;
                 })}
               </div>
             </div>
           ))}
 
-
-          {role === "OWNER" && (
-            <div>
-              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                System Controls
+          <div>
+            {expanded && (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Account & System
               </p>
-              <div className="space-y-1">
-                <Link
-                  href="/admin/admins"
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-foreground transition hover:bg-muted"
-                >
-                  <UserCog size={19} />
-                  <span>Admin Management</span>
-                </Link>
-                <Link href="/admin/security" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-foreground transition hover:bg-muted"><ShieldCheck size={19} /><span>Security Governance</span></Link>
+            )}
+            <div className="space-y-1">
+              <Link
+                href="/admin/profile"
+                title="Profile"
+                onClick={() => setMobileOpen(false)}
+                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                  expanded ? "" : "justify-center"
+                } ${
+                  pathname === "/admin/profile"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
+                }`}
+              >
+                <UserRound size={18} className="shrink-0" />
+                {expanded && (
+                  <>
+                    <span className="truncate">Owner / Admin Profile</span>
+                    <ChevronRight size={14} className="ml-auto shrink-0" />
+                  </>
+                )}
+              </Link>
+
+              {role === "OWNER" && (
+                <>
+                  <Link
+                    href="/admin/admins"
+                    title="Admin Management"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                      expanded ? "" : "justify-center"
+                    } ${
+                      pathname === "/admin/admins" || pathname.startsWith("/admin/admins/")
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
+                    }`}
+                  >
+                    <UserCog size={18} className="shrink-0" />
+                    {expanded && (
+                      <>
+                        <span className="truncate">Admin Management</span>
+                        <ChevronRight size={14} className="ml-auto shrink-0" />
+                      </>
+                    )}
+                  </Link>
+                  <Link
+                    href="/admin/security"
+                    title="Security Governance"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                      expanded ? "" : "justify-center"
+                    } ${
+                      pathname === "/admin/security" || pathname.startsWith("/admin/security/")
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
+                    }`}
+                  >
+                    <ShieldCheck size={18} className="shrink-0" />
+                    {expanded && (
+                      <>
+                        <span className="truncate">Security Governance</span>
+                        <ChevronRight size={14} className="ml-auto shrink-0" />
+                      </>
+                    )}
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </nav>
+
+        <div className="mt-4 border-t border-border pt-3">
+          {expanded && (
+            <div className="mb-3 flex items-center gap-2.5 rounded-xl bg-muted/70 p-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                {role === "OWNER" ? (
+                  <ShieldCheck size={16} />
+                ) : (
+                  <Store size={16} />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold">{role}</p>
+                <p className="text-[11px] text-muted-foreground">Authorized access</p>
               </div>
             </div>
           )}
-        </nav>
-
-        <div className="mt-auto border-t border-border pt-5">
-          <div className="mb-4 flex items-center gap-3 rounded-xl bg-muted p-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-              {role === "OWNER" ? (
-                <ShieldCheck size={19} />
-              ) : (
-                <Store size={19} />
-              )}
-            </div>
-            <div>
-              <p className="text-sm font-semibold">{role}</p>
-              <p className="text-xs text-muted-foreground">Authorized access</p>
-            </div>
-          </div>
 
           <div className="space-y-1">
             <button
               type="button"
+              title="Logout"
               disabled={logoutLoading}
               onClick={() => void performLogout("/api/auth/logout")}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-foreground/85 transition-colors hover:bg-muted disabled:opacity-50 ${
+                expanded ? "" : "justify-center"
+              }`}
             >
-              <LogOut size={18} />
-              {logoutLoading ? "Please wait..." : "Logout"}
+              <LogOut size={16} className="shrink-0" />
+              {expanded && <span>{logoutLoading ? "Please wait..." : "Logout"}</span>}
             </button>
             <button
               type="button"
+              title="Logout Other Devices"
               disabled={logoutLoading}
               onClick={() => void handleLogoutOtherDevices()}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-secondary transition-colors hover:bg-secondary/10 disabled:opacity-50 ${
+                expanded ? "" : "justify-center"
+              }`}
             >
-              <ShieldCheck size={18} />
-              Logout Other Devices
+              <ShieldCheck size={16} className="shrink-0" />
+              {expanded && <span>Logout Other Devices</span>}
             </button>
           </div>
         </div>
@@ -283,78 +362,74 @@ export default function AdminShell({
           type="button"
           aria-label="Close navigation"
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card p-5 transition-transform duration-200 lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={`glass-nav fixed inset-y-0 left-0 z-50 flex flex-col rounded-none border-y-0 border-l-0 p-3 transition-all duration-200 lg:translate-x-0 ${
+          expanded ? "w-72" : "lg:w-[74px]"
+        } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
-        <div className="mb-4 flex items-center justify-end lg:hidden">
+        <div className="mb-3 flex items-center justify-end lg:hidden">
           <button
             type="button"
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-2 hover:bg-muted"
+            className="rounded-lg p-1.5 hover:bg-muted"
           >
-            <X size={21} />
+            <X size={20} />
           </button>
         </div>
         {renderNavigation()}
       </aside>
 
-      <div className="min-h-screen lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur sm:px-6">
+      <div className="min-h-screen lg:pl-[74px]">
+        <header className="glass-nav sticky top-0 z-30 flex h-14 items-center justify-between rounded-none border-x-0 border-t-0 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 hover:bg-muted lg:hidden"
+              className="rounded-lg p-1.5 hover:bg-muted lg:hidden"
             >
-              <Menu size={22} />
+              <Menu size={20} />
             </button>
             <div>
-              <p className="text-sm font-semibold">Admin Dashboard</p>
-              <p className="hidden text-xs text-muted-foreground sm:block">
+              <p className="text-xs font-semibold sm:text-sm">Admin Dashboard</p>
+              <p className="hidden text-[11px] text-muted-foreground sm:block">
                 Manage your KINZO store
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary sm:inline-flex">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-secondary/40 hover:bg-secondary/15 hover:text-secondary"
+            >
+              <Store size={14} />
+              <span className="hidden sm:inline">Storefront Home</span>
+            </Link>
+            <span className="hidden rounded-full bg-secondary/15 px-2.5 py-1 text-[11px] font-semibold text-secondary sm:inline-flex">
               {role}
             </span>
             <Link
-              href="/profile"
+              href="/admin/profile"
               aria-label="Open profile"
-              title="Profile"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border text-foreground transition-colors hover:bg-muted"
+              title="Owner / Admin Profile"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
             >
-              <UserRound size={19} />
+              <UserRound size={17} />
             </Link>
             <ThemeToggle />
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="p-4 sm:p-6 lg:p-7">{children}</main>
       </div>
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -1,6 +1,7 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
+import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import {
     CartError,
     getCart,
@@ -21,6 +22,14 @@ export async function GET(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:cart",
+            limit: 60,
+            window: "1 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         const cart = await getCart(user.id);
 
@@ -43,6 +52,14 @@ export async function POST(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:cart",
+            limit: 60,
+            window: "1 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         let body: unknown;
 
@@ -93,6 +110,14 @@ export async function DELETE(request: NextRequest) {
                 { status: 401 }
             );
         }
+
+        const rateLimited = await enforceRateLimit(request, {
+            prefix: "kinzo:cart",
+            limit: 60,
+            window: "1 m",
+            identifier: `user:${user.id}`,
+        });
+        if (rateLimited) return rateLimited;
 
         const cart = await clearCart(user.id);
 

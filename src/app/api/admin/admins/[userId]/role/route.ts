@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { apiErrorResponse } from "@/lib/api-error";
 import {
@@ -17,6 +17,13 @@ type RouteContext = {
     params: Promise<{ userId: string }>;
 };
 
+function noStoreJson(body: unknown, status = 200) {
+    return NextResponse.json(body, {
+        status,
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+}
+
 export async function PATCH(
     request: NextRequest,
     { params }: RouteContext
@@ -25,16 +32,16 @@ export async function PATCH(
         const user = await getAuthenticatedUser(request);
 
         if (!user) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Authentication required" },
-                { status: 401 }
+                401
             );
         }
 
         if (!hasOwnerRole(user)) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Owner access required" },
-                { status: 403 }
+                403
             );
         }
 
@@ -43,22 +50,22 @@ export async function PATCH(
         try {
             body = await request.json();
         } catch {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Invalid JSON body" },
-                { status: 400 }
+                400
             );
         }
 
         const parsed = adminRoleUpdateSchema.safeParse(body);
 
         if (!parsed.success) {
-            return NextResponse.json(
+            return noStoreJson(
                 {
                     success: false,
                     message: "Invalid admin role request",
                     errors: parsed.error.flatten(),
                 },
-                { status: 400 }
+                400
             );
         }
 
@@ -68,22 +75,16 @@ export async function PATCH(
             userId,
             user.id,
             parsed.data,
-            {
-                ipAddress: request.headers.get("x-real-ip"),
-                userAgent: request.headers.get("user-agent"),
-            }
+            request
         );
 
-        return NextResponse.json(
-            {
-                success: true,
-                message: data.changed
-                    ? "Admin role updated successfully"
-                    : "User already has this role",
-                data,
-            },
-            { headers: { "Cache-Control": "no-store" } }
-        );
+        return noStoreJson({
+            success: true,
+            message: data.changed
+                ? "Admin role updated successfully"
+                : "User already has this role",
+            data,
+        });
     } catch (error) {
         return apiErrorResponse(
             error,

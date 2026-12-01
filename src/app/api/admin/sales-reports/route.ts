@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUser, hasAdminAccess } from "@/lib/auth/auth-guard.service";
 import { apiErrorResponse } from "@/lib/api-error";
@@ -7,21 +7,28 @@ import { adminSalesReportFilterSchema } from "@/lib/admin/admin-sales-reports-va
 
 export const runtime = "nodejs";
 
+function noStoreJson(body: unknown, status = 200) {
+    return NextResponse.json(body, {
+        status,
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+}
+
 export async function GET(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
         if (!user) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Authentication required" },
-                { status: 401 }
+                401
             );
         }
 
         if (!hasAdminAccess(user)) {
-            return NextResponse.json(
+            return noStoreJson(
                 { success: false, message: "Admin access required" },
-                { status: 403 }
+                403
             );
         }
 
@@ -30,19 +37,19 @@ export async function GET(request: NextRequest) {
         );
 
         if (!parsed.success) {
-            return NextResponse.json(
+            return noStoreJson(
                 {
                     success: false,
                     message: "Invalid sales report filters",
                     errors: parsed.error.flatten(),
                 },
-                { status: 400 }
+                400
             );
         }
 
         const data = await getAdminSalesReport(parsed.data);
 
-        return NextResponse.json({
+        return noStoreJson({
             success: true,
             data,
         });

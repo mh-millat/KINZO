@@ -4,28 +4,53 @@ import { apiErrorResponse } from "@/lib/api-error";
 import { adminManagementListSchema } from "@/lib/admin/admin-management-validation.schema";
 import { getAdminManagementMembers, AdminManagementError } from "@/lib/admin/admin-management.service";
 
+export const runtime = "nodejs";
+
+function noStoreJson(body: unknown, status = 200) {
+    return NextResponse.json(body, {
+        status,
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+}
+
 export async function GET(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
-        if (!user || !hasOwnerRole(user)) {
-            return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+
+        if (!user) {
+            return noStoreJson(
+                { success: false, message: "Authentication required" },
+                401
+            );
+        }
+
+        if (!hasOwnerRole(user)) {
+            return noStoreJson(
+                { success: false, message: "Owner access required" },
+                403
+            );
         }
 
         const parsed = adminManagementListSchema.safeParse(
-            Object.fromEntries(request.nextUrl.searchParams)
+            Object.fromEntries(request.nextUrl.searchParams.entries())
         );
         if (!parsed.success) {
-            return NextResponse.json({ success: false, message: "Invalid query parameters" }, { status: 400 });
+            return noStoreJson(
+                {
+                    success: false,
+                    message: "Invalid query parameters",
+                    errors: parsed.error.flatten(),
+                },
+                400
+            );
         }
 
         const data = await getAdminManagementMembers(parsed.data);
-        return NextResponse.json({ success: true, data }, {
-            headers: { "Cache-Control": "no-store" },
-        });
+        return noStoreJson({ success: true, data });
     } catch (error) {
-        if (error instanceof AdminManagementError) {
-            return apiErrorResponse(error, error instanceof AdminManagementError ? error : undefined);
-        }
-        return apiErrorResponse(error, error instanceof AdminManagementError ? error : undefined);
+        return apiErrorResponse(
+            error,
+            error instanceof AdminManagementError ? error : undefined
+        );
     }
 }

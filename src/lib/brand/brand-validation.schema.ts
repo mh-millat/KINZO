@@ -1,22 +1,34 @@
 
 import { z } from "zod";
 
-export const createBrandSchema = z.object({
-  name: z.string().trim().min(2).max(100),
+const httpsLogoUrlSchema = z
+  .string()
+  .trim()
+  .url("Invalid logo URL")
+  .max(2048)
+  .refine(
+    (value) => value.startsWith("https://"),
+    "Logo URL must use https://"
+  );
 
-  slug: z
-    .string()
-    .trim()
-    .min(2)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+export const createBrandSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
 
-  logoUrl: z.string().url().nullable().optional(),
+    slug: z
+      .string()
+      .trim()
+      .min(2)
+      .max(120)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 
-  description: z.string().trim().max(1000).nullable().optional(),
+    logoUrl: httpsLogoUrlSchema.nullable().optional(),
 
-  isActive: z.boolean().default(true),
-});
+    description: z.string().trim().max(1000).nullable().optional(),
+
+    isActive: z.boolean().default(true),
+  })
+  .strict();
 
 export const updateBrandSchema = z
   .object({
@@ -30,7 +42,7 @@ export const updateBrandSchema = z
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .optional(),
 
-    logoUrl: z.string().url().nullable().optional(),
+    logoUrl: httpsLogoUrlSchema.nullable().optional(),
 
     description: z.string().trim().max(1000).nullable().optional(),
 
