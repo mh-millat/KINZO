@@ -12,6 +12,8 @@ type StoreCategory = Document & {
     imageUrl?: string | null;
     bannerUrl?: string | null;
     isActive: boolean;
+    showInCollection?: boolean;
+    showOnHome?: boolean;
     sortOrder: number;
 };
 
@@ -100,6 +102,8 @@ export async function getStorefrontCategories() {
                     description: 1,
                     imageUrl: 1,
                     bannerUrl: 1,
+                    showInCollection: 1,
+                    showOnHome: 1,
                     sortOrder: 1,
                 },
             },
@@ -142,6 +146,8 @@ export async function getStorefrontCategories() {
                     description: category.description ?? null,
                     imageUrl: category.imageUrl ?? null,
                     bannerUrl: category.bannerUrl ?? null,
+                    showInCollection: category.showInCollection !== false,
+                    showOnHome: category.showOnHome !== false,
                     products: [],
                 };
             }
@@ -318,6 +324,8 @@ export async function getStorefrontCategories() {
                 description: category.description ?? null,
                 imageUrl: category.imageUrl ?? null,
                 bannerUrl: category.bannerUrl ?? null,
+                showInCollection: category.showInCollection !== false,
+                showOnHome: category.showOnHome !== false,
                 products: displayedProducts.slice(
                     0,
                     PRODUCTS_PER_CATEGORY,

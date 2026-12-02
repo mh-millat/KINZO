@@ -25,7 +25,7 @@ export default async function StoreCategoryPage({
   const customBanner = category.bannerUrl || null;
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl px-4 py-6 text-foreground sm:px-6">
+    <div className="mx-auto min-h-screen w-full max-w-[1680px] px-3 py-6 text-foreground sm:px-5 lg:px-6">
       <nav className="mb-4 text-[11px] text-muted-foreground">
         <Link href="/" className="transition hover:text-primary">
           Home
@@ -69,7 +69,7 @@ export default async function StoreCategoryPage({
 
       {products.length > 0 ? (
         <>
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
+          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {products.map((product) => (
               <MotionStaggerItem key={product.id}>
                 <CompactProductCard product={product} />

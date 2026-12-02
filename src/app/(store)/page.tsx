@@ -7,21 +7,37 @@ import {
 } from "@/lib/store/storefront.service";
 import { getStorefrontProductListing } from "@/lib/store/storefront-listing.service";
 import CompactProductCard from "@/components/store/product/compact-product-card";
+import StoreFaqAccordion from "@/components/store/home/store-faq-accordion";
 import {
   MotionFadeIn,
   MotionStagger,
   MotionStaggerItem,
 } from "@/components/shared/motion-primitives";
 
+export const dynamic = "force-dynamic";
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const containerClass = "mx-auto w-full max-w-[1680px] px-3 sm:px-5 lg:px-6";
+const singleRowGridClass =
+  "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
+
 export default async function StoreHomePage() {
   const [banners, newArrivalsResult, flashSaleResult, topSellingProducts, categories] =
     await Promise.all([
       getActiveHomepageBanners().catch(() => []),
-      getStorefrontProductListing({ sort: "newest", limit: 10 }).catch(() => ({
+      getStorefrontProductListing({ sort: "newest", limit: 6 }).catch(() => ({
         products: [],
         pagination: null,
       })),
-      getStorefrontProductListing({ flashSale: true, limit: 10 }).catch(() => ({
+      getStorefrontProductListing({ flashSale: true, limit: 6 }).catch(() => ({
         products: [],
         pagination: null,
       })),
@@ -35,21 +51,35 @@ export default async function StoreHomePage() {
   const midPageBanners = banners.filter(
     (banner) => banner.placement === "MID_PAGE",
   );
-  const newArrivals = newArrivalsResult.products;
-  const flashSaleProducts = flashSaleResult.products;
-  const stockedCategories = categories.filter((category) => category.products.length > 0);
+
+  const newArrivals = newArrivalsResult.products.slice(0, 6);
+  const flashSaleProducts = flashSaleResult.products.slice(0, 6);
+
+  const collectionCategories = categories.filter(
+    (category) => category.showInCollection !== false,
+  );
+
+  const randomizedHomeCategories = shuffleArray(
+    categories
+      .filter((category) => category.showOnHome !== false)
+      .map((category) => ({
+        ...category,
+        stockedProducts: category.products.filter((product) => product.inStock).slice(0, 6),
+      }))
+      .filter((category) => category.stockedProducts.length > 0),
+  );
 
   return (
     <div className="min-h-screen">
       {/* Compact Rounded Hero Banner */}
-      <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+      <section className={`${containerClass} pt-4`}>
         <MotionFadeIn>
           {heroBanners.length > 0 ? (
             <div className={`grid gap-3 ${heroBanners.length > 1 ? "md:grid-cols-2" : ""}`}>
               {heroBanners.map((banner) => (
                 <article
                   key={banner._id}
-                  className="glass-card relative isolate flex min-h-44 overflow-hidden rounded-xl sm:min-h-52"
+                  className="glass-card relative isolate flex min-h-48 overflow-hidden rounded-xl sm:min-h-60"
                 >
                   {banner.imageUrl && (
                     <img
@@ -62,7 +92,7 @@ export default async function StoreHomePage() {
 
                   <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0D0F14]/85 via-[#0D0F14]/50 to-transparent" />
 
-                  <div className="flex w-full max-w-md flex-col items-start justify-center p-5 sm:p-7">
+                  <div className="flex w-full max-w-md flex-col items-start justify-center p-5 sm:p-8">
                     <h1 className="text-lg font-bold leading-tight text-white sm:text-2xl">
                       {banner.title}
                     </h1>
@@ -85,7 +115,7 @@ export default async function StoreHomePage() {
               ))}
             </div>
           ) : (
-            <article className="glass-card relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-card to-secondary/10 p-5 sm:p-7">
+            <article className="glass-card relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-card to-secondary/10 p-5 sm:p-8">
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="max-w-xl">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary">
@@ -131,13 +161,18 @@ export default async function StoreHomePage() {
         </div>
       </section>
 
-      {/* Shop by Categories (Small Square Tiles) */}
-      {categories.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+      {/* Our Collection (Auto-Adjusting Grid of Admin/Owner Selected Categories) */}
+      {collectionCategories.length > 0 && (
+        <section className={`${containerClass} pt-8`}>
           <div className="mb-3.5 flex items-center justify-between">
-            <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-              Shop by Categories
-            </h2>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+                Curated Categories
+              </p>
+              <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
+                Our Collection
+              </h2>
+            </div>
             <Link
               href="/categories"
               className="text-xs font-semibold text-primary transition hover:text-secondary"
@@ -146,8 +181,8 @@ export default async function StoreHomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
-            {categories.slice(0, 12).map((category) => (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(135px,1fr))] gap-2.5 sm:gap-3">
+            {collectionCategories.map((category) => (
               <Link
                 key={category.id}
                 href={`/categories/${encodeURIComponent(category.slug)}`}
@@ -176,9 +211,44 @@ export default async function StoreHomePage() {
         </section>
       )}
 
-      {/* New Arrivals */}
+      {/* Active Flash Sale Section (Single Line) */}
+      {flashSaleProducts.length > 0 && (
+        <section className={`${containerClass} pt-9`}>
+          <div className="mb-3.5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-secondary/15 text-secondary">
+                <Flame size={14} />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
+                  Limited Time Deals
+                </p>
+                <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
+                  Flash Sale
+                </h2>
+              </div>
+            </div>
+            <Link
+              href="/shop?flashSale=true"
+              className="text-xs font-semibold text-secondary transition hover:opacity-80"
+            >
+              View all deals
+            </Link>
+          </div>
+
+          <MotionStagger className={singleRowGridClass}>
+            {flashSaleProducts.map((product) => (
+              <MotionStaggerItem key={product.id}>
+                <CompactProductCard product={product} />
+              </MotionStaggerItem>
+            ))}
+          </MotionStagger>
+        </section>
+      )}
+
+      {/* New Arrivals (Single Line) */}
       {newArrivals.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-9 sm:px-6">
+        <section className={`${containerClass} pt-9`}>
           <div className="mb-3.5 flex items-center justify-between gap-4">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -196,7 +266,7 @@ export default async function StoreHomePage() {
             </Link>
           </div>
 
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
+          <MotionStagger className={singleRowGridClass}>
             {newArrivals.map((product) => (
               <MotionStaggerItem key={product.id}>
                 <CompactProductCard product={product} />
@@ -207,13 +277,13 @@ export default async function StoreHomePage() {
       )}
 
       {/* Sleek Mid-Page Collection Banners */}
-      <section className="mx-auto max-w-6xl px-4 pt-9 sm:px-6">
-        {midPageBanners.length > 0 ? (
+      {midPageBanners.length > 0 && (
+        <section className={`${containerClass} pt-9`}>
           <div className={`grid gap-3 ${midPageBanners.length > 1 ? "md:grid-cols-2" : ""}`}>
             {midPageBanners.map((banner) => (
               <article
                 key={banner._id}
-                className="glass-card relative isolate flex min-h-36 overflow-hidden rounded-xl sm:min-h-40"
+                className="glass-card relative isolate flex min-h-36 overflow-hidden rounded-xl sm:min-h-44"
               >
                 {banner.imageUrl && (
                   <img
@@ -244,90 +314,14 @@ export default async function StoreHomePage() {
               </article>
             ))}
           </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            <Link
-              href="/categories/hoodies"
-              className="glass-card group flex items-center justify-between rounded-xl bg-gradient-to-r from-primary/15 via-card to-transparent p-5 hover:-translate-y-0.5"
-            >
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
-                  Streetwear Edit
-                </p>
-                <h3 className="mt-1 text-sm font-bold text-foreground sm:text-base">
-                  HOODIES &amp; LAYERS
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Heavyweight fleece &amp; everyday fits
-                </p>
-              </div>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary transition group-hover:bg-primary group-hover:text-white">
-                <ArrowRight size={15} />
-              </span>
-            </Link>
-
-            <Link
-              href="/categories/shoes"
-              className="glass-card group flex items-center justify-between rounded-xl bg-gradient-to-r from-secondary/15 via-card to-transparent p-5 hover:-translate-y-0.5"
-            >
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
-                  Footwear Edit
-                </p>
-                <h3 className="mt-1 text-sm font-bold text-foreground sm:text-base">
-                  SNEAKERS &amp; LOAFERS
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Clean silhouettes built for daily wear
-                </p>
-              </div>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-secondary/15 text-secondary transition group-hover:bg-secondary group-hover:text-secondary-foreground">
-                <ArrowRight size={15} />
-              </span>
-            </Link>
-          </div>
-        )}
-      </section>
-
-      {/* Active Flash Sale Section (Admin/Owner Selected) */}
-      {flashSaleProducts.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-9 sm:px-6">
-          <div className="mb-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-secondary/15 text-secondary">
-                <Flame size={14} />
-              </span>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
-                  Limited Time Deals
-                </p>
-                <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                  Flash Sale
-                </h2>
-              </div>
-            </div>
-            <Link
-              href="/shop?flashSale=true"
-              className="text-xs font-semibold text-secondary transition hover:opacity-80"
-            >
-              View all deals
-            </Link>
-          </div>
-
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
-            {flashSaleProducts.map((product) => (
-              <MotionStaggerItem key={product.id}>
-                <CompactProductCard product={product} />
-              </MotionStaggerItem>
-            ))}
-          </MotionStagger>
         </section>
       )}
 
-      {/* Category-Matched Sections (Banner-then-Products Rhythm) */}
-      {stockedCategories.map((category) => (
-        <section key={category.id} className="mx-auto max-w-6xl px-4 pt-9 sm:px-6">
-          <article className="glass-card relative isolate mb-4 flex min-h-28 items-center justify-between overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-card to-secondary/10 px-5 py-4 sm:min-h-32 sm:px-6">
+      {/* Randomized Dynamic Category Blocks: Banner -> Single-Line Products -> See More */}
+      {randomizedHomeCategories.map((category) => (
+        <section key={category.id} className={`${containerClass} pt-9`}>
+          {/* 1. Category Banner */}
+          <article className="glass-card relative isolate mb-4 flex min-h-32 items-center justify-between overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-card to-secondary/10 px-5 py-5 sm:min-h-40 sm:px-7">
             {category.bannerUrl && (
               <>
                 <img
@@ -345,7 +339,7 @@ export default async function StoreHomePage() {
                 KINZO Collection
               </p>
               <h2
-                className={`mt-0.5 text-sm font-bold tracking-tight sm:text-lg ${
+                className={`mt-0.5 text-base font-bold tracking-tight sm:text-xl ${
                   category.bannerUrl ? "text-white" : "text-foreground"
                 }`}
               >
@@ -353,7 +347,7 @@ export default async function StoreHomePage() {
               </h2>
               {category.description && (
                 <p
-                  className={`mt-0.5 line-clamp-1 text-xs ${
+                  className={`mt-1 line-clamp-1 text-xs ${
                     category.bannerUrl ? "text-white/80" : "text-muted-foreground"
                   }`}
                 >
@@ -371,26 +365,38 @@ export default async function StoreHomePage() {
             </Link>
           </article>
 
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
-            {category.products.map((product) => (
+          {/* 2. Single Horizontal Row of Stocked/Published Product Cards */}
+          <MotionStagger className={singleRowGridClass}>
+            {category.stockedProducts.map((product) => (
               <MotionStaggerItem key={product.id}>
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
+
+          {/* 3. See More Button Directly Below Row */}
+          <div className="mt-4 flex justify-center">
+            <Link
+              href={`/categories/${encodeURIComponent(category.slug)}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-5 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+            >
+              See More {category.name}
+              <ArrowRight size={13} />
+            </Link>
+          </div>
         </section>
       ))}
 
-      {/* Best Sellers / Trending Footwear */}
+      {/* Best Sellers / Trending (Single Line) */}
       {topSellingProducts.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-9 sm:px-6">
+        <section className={`${containerClass} pt-9`}>
           <div className="mb-3.5 flex items-center justify-between gap-4">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
                 Customer Favourites
               </p>
               <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                Best Sellers &amp; Trending Footwear
+                Best Sellers &amp; Trending
               </h2>
             </div>
             <Link
@@ -401,8 +407,8 @@ export default async function StoreHomePage() {
             </Link>
           </div>
 
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
-            {topSellingProducts.map((product) => (
+          <MotionStagger className={singleRowGridClass}>
+            {topSellingProducts.slice(0, 6).map((product) => (
               <MotionStaggerItem key={product.id}>
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
@@ -410,6 +416,9 @@ export default async function StoreHomePage() {
           </MotionStagger>
         </section>
       )}
+
+      {/* Compact FAQ Accordion Before Footer */}
+      <StoreFaqAccordion />
     </div>
   );
 }

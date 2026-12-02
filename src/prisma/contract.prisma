@@ -104,6 +104,8 @@ model Category {
   bannerPublicId String?
   parentId    ObjectId?
   isActive    Boolean
+  showInCollection Boolean
+  showOnHome  Boolean
   sortOrder   Int
   createdAt   temporal.CreatedAt
   updatedAt   temporal.UpdatedAt

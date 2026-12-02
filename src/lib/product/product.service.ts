@@ -403,7 +403,7 @@ export async function updateProduct(
         throw new ProductError("Product not found", 404);
     }
 
-    const { images: requestedImages, ...productFields } = input;
+    const { images: requestedImages, applyPriceToActiveVariants, ...productFields } = input;
 
     const finalBasePrice = input.basePriceMinor ?? existing.basePriceMinor;
     const finalComparePrice =
@@ -507,6 +507,24 @@ export async function updateProduct(
                 { $set: updateData },
                 { session },
             );
+
+            if (
+                applyPriceToActiveVariants &&
+                (input.basePriceMinor !== undefined || input.comparePriceMinor !== undefined)
+            ) {
+                const productVariants = await getCollection("product_variants");
+                await productVariants.updateMany(
+                    { productId: _id, isActive: true },
+                    {
+                        $set: {
+                            priceMinor: finalBasePrice,
+                            comparePriceMinor: finalComparePrice ?? null,
+                            updatedAt: new Date(),
+                        },
+                    },
+                    { session },
+                );
+            }
 
             if (requestedImages !== undefined) {
                 const currentImages = await productImages.find(

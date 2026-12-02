@@ -80,6 +80,7 @@ export default function AdminProductsPage() {
   const [salePriceInput, setSalePriceInput] = useState("");
   const [comparePriceInput, setComparePriceInput] = useState("");
   const [flashActiveInput, setFlashActiveInput] = useState(false);
+  const [applyToVariantsInput, setApplyToVariantsInput] = useState(false);
   const [savingPricing, setSavingPricing] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -325,6 +326,7 @@ export default function AdminProductsPage() {
         : "",
     );
     setFlashActiveInput(Boolean(product.isFlashSale));
+    setApplyToVariantsInput(false);
   }
 
   async function handleSavePricing(e: React.FormEvent) {
@@ -371,6 +373,7 @@ export default function AdminProductsPage() {
             basePriceMinor,
             comparePriceMinor,
             isFlashSale: flashActiveInput,
+            applyPriceToActiveVariants: applyToVariantsInput,
           }),
         },
       );
@@ -810,6 +813,18 @@ export default function AdminProductsPage() {
                 />
                 <span className="font-semibold text-secondary">
                   Include in active Flash Sale
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={applyToVariantsInput}
+                  onChange={(e) => setApplyToVariantsInput(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span className="text-foreground">
+                  Apply sale &amp; compare price to all active variants
                 </span>
               </label>
 

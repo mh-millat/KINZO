@@ -24,6 +24,8 @@ type CategoryDocument = Document & {
     bannerPublicId?: string | null;
     parentId?: ObjectId | null;
     isActive: boolean;
+    showInCollection?: boolean;
+    showOnHome?: boolean;
     sortOrder: number;
     sizeType?: "NONE" | "CLOTHING" | "FOOTWEAR";
     sizes?: string[];
@@ -52,6 +54,8 @@ function serializeCategory(category: CategoryDocument) {
         ...category,
         _id: category._id.toString(),
         parentId: category.parentId?.toString() ?? null,
+        showInCollection: category.showInCollection !== false,
+        showOnHome: category.showOnHome !== false,
         sizeType: category.sizeType ?? "NONE",
         sizes: category.sizes ?? [],
     };
@@ -76,6 +80,8 @@ export async function createCategory(
         bannerPublicId: input.bannerPublicId ?? null,
         parentId: input.parentId ? new ObjectId(input.parentId) : null,
         isActive: input.isActive,
+        showInCollection: input.showInCollection,
+        showOnHome: input.showOnHome,
         sortOrder: input.sortOrder,
         sizeType: input.sizeType,
         sizes: input.sizes,

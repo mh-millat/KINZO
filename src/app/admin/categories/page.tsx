@@ -15,6 +15,8 @@ type Category = {
   bannerPublicId?: string | null;
   parentId?: string | null;
   isActive: boolean;
+  showInCollection?: boolean;
+  showOnHome?: boolean;
   sortOrder: number;
   sizeType?: "NONE" | "CLOTHING" | "FOOTWEAR";
   sizes?: string[];
@@ -31,6 +33,8 @@ type CategoryForm = {
   parentId: string;
   sortOrder: string;
   isActive: boolean;
+  showInCollection: boolean;
+  showOnHome: boolean;
   sizeType: "NONE" | "CLOTHING" | "FOOTWEAR";
   sizes: string;
 };
@@ -46,6 +50,8 @@ const emptyForm: CategoryForm = {
   parentId: "",
   sortOrder: "0",
   isActive: true,
+  showInCollection: true,
+  showOnHome: true,
   sizeType: "NONE",
   sizes: "",
 };
@@ -149,6 +155,8 @@ export default function AdminCategoriesPage() {
       parentId: category.parentId ?? "",
       sortOrder: String(category.sortOrder ?? 0),
       isActive: category.isActive,
+      showInCollection: category.showInCollection !== false,
+      showOnHome: category.showOnHome !== false,
       sizeType: category.sizeType ?? "NONE",
       sizes: (category.sizes ?? []).join(", "),
     });
@@ -235,6 +243,8 @@ export default function AdminCategoriesPage() {
       parentId: form.parentId || null,
       sortOrder: Number(form.sortOrder),
       isActive: form.isActive,
+      showInCollection: form.showInCollection,
+      showOnHome: form.showOnHome,
       sizeType: form.sizeType,
       sizes: form.sizeType === "NONE"
         ? []
@@ -272,6 +282,42 @@ export default function AdminCategoriesPage() {
       await showError({ title: "Category operation failed", text: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function toggleVisibilityFlag(
+    category: Category,
+    field: "showInCollection" | "showOnHome",
+  ) {
+    const currentValue = category[field] !== false;
+    const nextValue = !currentValue;
+    setActionId(category._id);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/admin/categories/${category._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: nextValue }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload.success) {
+        throw new Error(getErrorMessage(payload, "Category visibility could not be updated."));
+      }
+
+      setCategories((prev) =>
+        prev.map((item) =>
+          item._id === category._id ? { ...item, [field]: nextValue } : item,
+        ),
+      );
+    } catch (err) {
+      await showError({
+        title: "Update failed",
+        text: err instanceof Error ? err.message : "Something went wrong.",
+      });
+    } finally {
+      setActionId(null);
     }
   }
 
@@ -459,6 +505,7 @@ export default function AdminCategoriesPage() {
                     <th className="px-5 py-3 font-semibold">Category</th>
                     <th className="px-5 py-3 font-semibold">Slug</th>
                     <th className="px-5 py-3 font-semibold">Sort order</th>
+                    <th className="px-5 py-3 font-semibold">Homepage</th>
                     <th className="px-5 py-3 font-semibold">Status</th>
                     <th className="px-5 py-3 text-right font-semibold">Actions</th>
                   </tr>
@@ -477,6 +524,34 @@ export default function AdminCategoriesPage() {
                       <td className="px-5 py-4 text-muted-foreground">{category.slug}</td>
                       <td className="px-5 py-4 tabular-nums text-muted-foreground">
                         {category.sortOrder}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            disabled={actionId === category._id}
+                            onClick={() => void toggleVisibilityFlag(category, "showInCollection")}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                              category.showInCollection !== false
+                                ? "bg-primary/15 text-primary"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {category.showInCollection !== false ? "In Collection" : "Hidden Coll."}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionId === category._id}
+                            onClick={() => void toggleVisibilityFlag(category, "showOnHome")}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                              category.showOnHome !== false
+                                ? "bg-secondary/20 text-secondary"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {category.showOnHome !== false ? "Home Block" : "No Home"}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -856,20 +931,46 @@ export default function AdminCategoriesPage() {
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3">
-                <input
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(event) => updateField("isActive", event.target.checked)}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span>
-                  <span className="block text-sm font-medium text-foreground">Active category</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    Active categories are available in product creation.
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border p-3">
+                  <input
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(event) => updateField("isActive", event.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold text-foreground">Active</span>
+                    <span className="block text-[11px] text-muted-foreground">Visible in store</span>
                   </span>
-                </span>
-              </label>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border p-3">
+                  <input
+                    type="checkbox"
+                    checked={form.showInCollection}
+                    onChange={(event) => updateField("showInCollection", event.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold text-foreground">Our Collection</span>
+                    <span className="block text-[11px] text-muted-foreground">Show in collection grid</span>
+                  </span>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border p-3">
+                  <input
+                    type="checkbox"
+                    checked={form.showOnHome}
+                    onChange={(event) => updateField("showOnHome", event.target.checked)}
+                    className="h-4 w-4 accent-secondary"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold text-foreground">Home Section</span>
+                    <span className="block text-[11px] text-muted-foreground">Show banner + row</span>
+                  </span>
+                </label>
+              </div>
 
               <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
                 <button

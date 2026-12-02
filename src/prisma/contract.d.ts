@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b162a32f7d8cd2066375ca23400ee14523aae48c3c9a30cbaed457339b844510'>;
+  StorageHashBase<'5537efe217eee73ad8f05f9a9c34fd4960162e02e249b7241226c589e115b59b'>;
 export type ExecutionHash =
   ExecutionHashBase<'8618b382fc755e1c3745d4c4ce5e7b2cb81af1aeb30ab4af89eca3294cb80714'>;
 export type ProfileHash =
@@ -136,6 +136,8 @@ export namespace Models {
     isActive: FieldOutputTypes['__unbound__']['Category']['isActive'];
     name: FieldOutputTypes['__unbound__']['Category']['name'];
     parentId: FieldOutputTypes['__unbound__']['Category']['parentId'];
+    showInCollection: FieldOutputTypes['__unbound__']['Category']['showInCollection'];
+    showOnHome: FieldOutputTypes['__unbound__']['Category']['showOnHome'];
     slug: FieldOutputTypes['__unbound__']['Category']['slug'];
     sortOrder: FieldOutputTypes['__unbound__']['Category']['sortOrder'];
     updatedAt: FieldOutputTypes['__unbound__']['Category']['updatedAt'];
@@ -796,6 +798,8 @@ type ContractBase = Omit<
                     readonly isActive: { readonly bsonType: 'bool' };
                     readonly name: { readonly bsonType: 'string' };
                     readonly parentId: { readonly bsonType: readonly ['null', 'objectId'] };
+                    readonly showInCollection: { readonly bsonType: 'bool' };
+                    readonly showOnHome: { readonly bsonType: 'bool' };
                     readonly slug: { readonly bsonType: 'string' };
                     readonly sortOrder: { readonly bsonType: 'int' };
                     readonly updatedAt: { readonly bsonType: 'date' };
@@ -805,6 +809,8 @@ type ContractBase = Omit<
                     'createdAt',
                     'isActive',
                     'name',
+                    'showInCollection',
+                    'showOnHome',
                     'slug',
                     'sortOrder',
                     'updatedAt',
@@ -2533,6 +2539,14 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
               };
+              readonly showInCollection: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bool@1' };
+              };
+              readonly showOnHome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bool@1' };
+              };
               readonly slug: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
@@ -2560,6 +2574,8 @@ type ContractBase = Omit<
                 readonly isActive: { readonly field: 'isActive' };
                 readonly name: { readonly field: 'name' };
                 readonly parentId: { readonly field: 'parentId' };
+                readonly showInCollection: { readonly field: 'showInCollection' };
+                readonly showOnHome: { readonly field: 'showOnHome' };
                 readonly slug: { readonly field: 'slug' };
                 readonly sortOrder: { readonly field: 'sortOrder' };
                 readonly updatedAt: { readonly field: 'updatedAt' };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, ShoppingBag, Package } from "lucide-react";
+import { Heart, Package } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 
@@ -45,34 +45,13 @@ export default function CompactProductCard({
         )
       : 0;
 
-  function handleQuickAdd(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (product.hasVariants) {
-      router.push(`/products/${encodeURIComponent(product.slug)}`);
-      return;
-    }
-
-    if (!product.inStock) return;
-
-    void optimisticAddToCart({
-      productId: product.id,
-      quantity: 1,
-      unitPriceMinor: product.priceMinor!,
-      productNameSnapshot: product.name,
-      imageSnapshot: product.imageUrl,
-      availableQty: 10,
-    });
-  }
-
   function handleWishlist(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
     void optimisticToggleWishlist(product.id);
   }
 
-  function handleBuyNow(e: React.MouseEvent) {
+  async function handleBuyNow(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -83,7 +62,7 @@ export default function CompactProductCard({
 
     if (!product.inStock) return;
 
-    void optimisticAddToCart({
+    const added = await optimisticAddToCart({
       productId: product.id,
       quantity: 1,
       unitPriceMinor: product.priceMinor!,
@@ -91,7 +70,10 @@ export default function CompactProductCard({
       imageSnapshot: product.imageUrl,
       availableQty: 10,
     });
-    router.push("/checkout");
+
+    if (added) {
+      router.push("/cart");
+    }
   }
 
   return (
@@ -132,7 +114,7 @@ export default function CompactProductCard({
               </span>
             )}
 
-            <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+            <div className="absolute bottom-2 right-2 flex items-center">
               <button
                 type="button"
                 aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
@@ -144,15 +126,6 @@ export default function CompactProductCard({
                 }`}
               >
                 <Heart size={13} className={wishlisted ? "fill-current" : ""} />
-              </button>
-              <button
-                type="button"
-                aria-label={product.hasVariants ? "Select option" : "Quick add to cart"}
-                onClick={handleQuickAdd}
-                disabled={!product.inStock}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:opacity-90 active:scale-90 disabled:opacity-40"
-              >
-                <ShoppingBag size={13} />
               </button>
             </div>
           </div>
@@ -174,22 +147,14 @@ export default function CompactProductCard({
                 )}
             </div>
 
-            <div className="mt-2 flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handleQuickAdd}
-                disabled={!product.inStock}
-                className="flex-1 rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-40"
-              >
-                {product.hasVariants ? "Select Size" : "Add to Cart"}
-              </button>
+            <div className="mt-2">
               <button
                 type="button"
                 onClick={handleBuyNow}
                 disabled={!product.inStock}
-                className="flex-1 rounded-lg bg-secondary/15 px-2 py-1 text-[10px] font-semibold text-secondary transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-40"
+                className="w-full rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-40"
               >
-                Buy Now
+                {product.inStock ? "Buy Now" : "Sold Out"}
               </button>
             </div>
           </div>

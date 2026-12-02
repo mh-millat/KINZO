@@ -118,15 +118,15 @@ export default function DesktopHeader({
   }
 
   return (
-    <header className="sticky top-0 z-40 hidden px-4 pt-2.5 md:block">
-      <div className="glass-nav mx-auto max-w-6xl overflow-visible rounded-2xl">
+    <header className="sticky top-0 z-40 hidden px-3 pt-2.5 sm:px-5 lg:px-6 md:block">
+      <div className="glass-nav mx-auto w-full max-w-[1680px] overflow-visible rounded-2xl">
         {/* Top Tier */}
         <div className="flex h-13 items-center justify-between gap-4 px-4">
           <Link href="/" className="shrink-0">
             <KinzoLogo />
           </Link>
 
-          <div ref={searchBoxRef} className="relative flex-1 max-w-md">
+          <div ref={searchBoxRef} className="relative flex-1 max-w-xl">
             <form
               onSubmit={handleSearchSubmit}
               className="flex h-9 w-full items-center rounded-xl border border-border bg-background/60 px-3 transition focus-within:border-primary"

@@ -152,6 +152,7 @@ export const updateProductSchema = z
     isTopSelling: z.boolean().optional(),
     isNewArrival: z.boolean().optional(),
     isFlashSale: z.boolean().optional(),
+    applyPriceToActiveVariants: z.boolean().optional(),
 
     seoTitle: z.string().trim().max(200).nullable().optional(),
     seoDescription: z.string().trim().max(500).nullable().optional(),
