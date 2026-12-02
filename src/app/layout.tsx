@@ -13,6 +13,10 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "KINZO",
   description: "KINZO - Your Online Shopping Destination",
+  icons: {
+    icon: "/images/kinzo-logo.png",
+    apple: "/images/kinzo-logo.png",
+  },
 };
 
 export default function RootLayout({

@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2edf5755b3dd0076be62a54c2406f0e4dfd0efe6f94d69c3342d2ad763ee93dd'>;
+  StorageHashBase<'b162a32f7d8cd2066375ca23400ee14523aae48c3c9a30cbaed457339b844510'>;
 export type ExecutionHash =
   ExecutionHashBase<'8618b382fc755e1c3745d4c4ce5e7b2cb81af1aeb30ab4af89eca3294cb80714'>;
 export type ProfileHash =
@@ -126,9 +126,12 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type unbound_Category = {
+    bannerPublicId: FieldOutputTypes['__unbound__']['Category']['bannerPublicId'];
+    bannerUrl: FieldOutputTypes['__unbound__']['Category']['bannerUrl'];
     createdAt: FieldOutputTypes['__unbound__']['Category']['createdAt'];
     description: FieldOutputTypes['__unbound__']['Category']['description'];
     id: FieldOutputTypes['__unbound__']['Category']['id'];
+    imagePublicId: FieldOutputTypes['__unbound__']['Category']['imagePublicId'];
     imageUrl: FieldOutputTypes['__unbound__']['Category']['imageUrl'];
     isActive: FieldOutputTypes['__unbound__']['Category']['isActive'];
     name: FieldOutputTypes['__unbound__']['Category']['name'];
@@ -293,6 +296,7 @@ export namespace Models {
     description: FieldOutputTypes['__unbound__']['Product']['description'];
     id: FieldOutputTypes['__unbound__']['Product']['id'];
     isFeatured: FieldOutputTypes['__unbound__']['Product']['isFeatured'];
+    isFlashSale: FieldOutputTypes['__unbound__']['Product']['isFlashSale'];
     isNewArrival: FieldOutputTypes['__unbound__']['Product']['isNewArrival'];
     isTopSelling: FieldOutputTypes['__unbound__']['Product']['isTopSelling'];
     name: FieldOutputTypes['__unbound__']['Product']['name'];
@@ -783,8 +787,11 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
+                    readonly bannerPublicId: { readonly bsonType: readonly ['null', 'string'] };
+                    readonly bannerUrl: { readonly bsonType: readonly ['null', 'string'] };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly description: { readonly bsonType: readonly ['null', 'string'] };
+                    readonly imagePublicId: { readonly bsonType: readonly ['null', 'string'] };
                     readonly imageUrl: { readonly bsonType: readonly ['null', 'string'] };
                     readonly isActive: { readonly bsonType: 'bool' };
                     readonly name: { readonly bsonType: 'string' };
@@ -1576,6 +1583,14 @@ type ContractBase = Omit<
                   readonly kind: 'mongo-index';
                   readonly name: 'isNewArrival_1_status_1';
                 },
+                {
+                  readonly keys: readonly [
+                    { readonly direction: 1; readonly field: 'isFlashSale' },
+                    { readonly direction: 1; readonly field: 'status' },
+                  ];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'isFlashSale_1_status_1';
+                },
               ];
               readonly kind: 'mongo-collection';
               readonly validator: {
@@ -1592,6 +1607,7 @@ type ContractBase = Omit<
                     readonly currency: { readonly bsonType: 'string' };
                     readonly description: { readonly bsonType: 'string' };
                     readonly isFeatured: { readonly bsonType: 'bool' };
+                    readonly isFlashSale: { readonly bsonType: 'bool' };
                     readonly isNewArrival: { readonly bsonType: 'bool' };
                     readonly isTopSelling: { readonly bsonType: 'bool' };
                     readonly name: { readonly bsonType: 'string' };
@@ -1613,6 +1629,7 @@ type ContractBase = Omit<
                     'currency',
                     'description',
                     'isFeatured',
+                    'isFlashSale',
                     'isNewArrival',
                     'isTopSelling',
                     'name',
@@ -2476,6 +2493,14 @@ type ContractBase = Omit<
           };
           readonly Category: {
             readonly fields: {
+              readonly bannerPublicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+              };
+              readonly bannerUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/date@1' };
@@ -2487,6 +2512,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
+              };
+              readonly imagePublicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
               readonly imageUrl: {
                 readonly nullable: true;
@@ -2521,9 +2550,12 @@ type ContractBase = Omit<
             readonly storage: {
               readonly collection: 'categories';
               readonly fields: {
+                readonly bannerPublicId: { readonly field: 'bannerPublicId' };
+                readonly bannerUrl: { readonly field: 'bannerUrl' };
                 readonly createdAt: { readonly field: 'createdAt' };
                 readonly description: { readonly field: 'description' };
                 readonly id: { readonly field: '_id' };
+                readonly imagePublicId: { readonly field: 'imagePublicId' };
                 readonly imageUrl: { readonly field: 'imageUrl' };
                 readonly isActive: { readonly field: 'isActive' };
                 readonly name: { readonly field: 'name' };
@@ -3249,6 +3281,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bool@1' };
               };
+              readonly isFlashSale: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bool@1' };
+              };
               readonly isNewArrival: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bool@1' };
@@ -3311,6 +3347,7 @@ type ContractBase = Omit<
                 readonly description: { readonly field: 'description' };
                 readonly id: { readonly field: '_id' };
                 readonly isFeatured: { readonly field: 'isFeatured' };
+                readonly isFlashSale: { readonly field: 'isFlashSale' };
                 readonly isNewArrival: { readonly field: 'isNewArrival' };
                 readonly isTopSelling: { readonly field: 'isTopSelling' };
                 readonly name: { readonly field: 'name' };

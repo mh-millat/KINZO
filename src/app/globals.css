@@ -13,12 +13,12 @@
   --secondary-foreground: #0D0F14;
 
   /* Light Theme */
-  --background: #f6f7fb;
-  --foreground: #12141c;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
 
-  --card: rgba(255, 255, 255, 0.82);
-  --muted: #eceef5;
-  --muted-foreground: #5a6075;
+  --card: rgba(255, 255, 255, 0.86);
+  --muted: #eef2f7;
+  --muted-foreground: #475569;
   --border: rgba(108, 71, 255, 0.14);
   --destructive: #F59E0B;
   --destructive-foreground: #0D0F14;

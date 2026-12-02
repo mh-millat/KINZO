@@ -98,7 +98,10 @@ model Category {
   name        String
   slug        String             @unique
   description String?
-  imageUrl    String?
+  imageUrl       String?
+  imagePublicId  String?
+  bannerUrl      String?
+  bannerPublicId String?
   parentId    ObjectId?
   isActive    Boolean
   sortOrder   Int
@@ -139,6 +142,7 @@ model Product {
   isFeatured        Boolean
   isTopSelling      Boolean
   isNewArrival      Boolean
+  isFlashSale       Boolean
   seoTitle          String?
   seoDescription    String?
   publishedAt       DateTime?
@@ -153,6 +157,7 @@ model Product {
   @@index([isFeatured, status])
   @@index([isTopSelling, status])
   @@index([isNewArrival, status])
+  @@index([isFlashSale, status])
   @@map("products")
 }
 

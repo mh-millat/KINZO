@@ -13,6 +13,7 @@ import {
   ShieldPlus,
   Users,
 } from "lucide-react";
+import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type AdminRow = {
   id: string;
@@ -133,9 +134,13 @@ export default function AdminManagementPage() {
   };
 
   const updateRole = async (admin: AdminRow) => {
-    const confirmed = window.confirm(
-      `Remove admin access from ${admin.name || admin.email}? They will be signed out from all active sessions.`
-    );
+    const confirmed = await showConfirm({
+      title: "Remove admin access?",
+      text: `Remove admin access from ${admin.name || admin.email}? They will be signed out from all active sessions.`,
+      confirmButtonText: "Remove admin",
+      cancelButtonText: "Cancel",
+      icon: "warning",
+    });
 
     if (!confirmed) return;
 
@@ -162,11 +167,15 @@ export default function AdminManagementPage() {
       }
 
       setNotice("Admin access removed. Their active sessions were revoked.");
+      await showSuccess({
+        title: "Admin access removed",
+        text: "All active sessions were revoked.",
+      });
       await loadAdmins(true);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong"
-      );
+      const msg = err instanceof Error ? err.message : "Something went wrong";
+      setError(msg);
+      await showError({ title: "Role update failed", text: msg });
     } finally {
       setBusyId("");
     }
@@ -174,7 +183,14 @@ export default function AdminManagementPage() {
 
   const promoteMember = async (member: AdminRow) => {
     if (member.status !== "ACTIVE") return;
-    if (!window.confirm(`Grant admin access to ${member.name || member.email}? All active sessions will be revoked.`)) return;
+    const confirmed = await showConfirm({
+      title: "Grant admin access?",
+      text: `Grant admin access to ${member.name || member.email}? All active sessions will be revoked.`,
+      confirmButtonText: "Grant admin",
+      cancelButtonText: "Cancel",
+      icon: "question",
+    });
+    if (!confirmed) return;
     setMemberBusyId(member.id);
     setError("");
     setNotice("");
@@ -187,9 +203,15 @@ export default function AdminManagementPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to promote member");
       setNotice("Member promoted to admin. All active sessions were revoked.");
+      await showSuccess({
+        title: "Admin access granted",
+        text: "All active sessions were revoked.",
+      });
       await Promise.all([loadAdmins(true), loadMembers()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      const msg = err instanceof Error ? err.message : "Something went wrong";
+      setError(msg);
+      await showError({ title: "Promotion failed", text: msg });
     } finally {
       setMemberBusyId("");
     }

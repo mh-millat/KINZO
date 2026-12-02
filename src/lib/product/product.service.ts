@@ -205,6 +205,7 @@ export async function createProduct(input: CreateProductInput, userId: string, r
         isFeatured: input.isFeatured,
         isTopSelling: input.isTopSelling,
         isNewArrival: input.isNewArrival,
+        isFlashSale: input.isFlashSale,
         seoTitle: input.seoTitle ?? null,
         seoDescription: input.seoDescription ?? null,
         publishedAt: input.status === "PUBLISHED" ? now : null,
@@ -766,3 +767,42 @@ export async function searchPublishedProductsForCoupon(input: {
 
 
 
+
+export async function bulkUpdateProductFlashSale(
+    productIds: string[],
+    isFlashSale: boolean,
+    userId: string,
+    request: Request,
+) {
+    if (productIds.length === 0 || productIds.length > 100) {
+        throw new ProductError("Select between 1 and 100 products", 400);
+    }
+
+    const objectIds = productIds.map(toObjectId);
+    const products = await getCollection("products");
+
+    const result = await products.updateMany(
+        { _id: { $in: objectIds } },
+        {
+            $set: {
+                isFlashSale,
+                updatedAt: new Date(),
+            },
+        },
+    );
+
+    await writeAdminAuditLog({
+        actorUserId: userId,
+        action: "PRODUCT_FLASH_SALE_UPDATED",
+        resourceType: "PRODUCT",
+        resourceId: productIds.join(",").slice(0, 120),
+        description: `${isFlashSale ? "Added" : "Removed"} ${result.modifiedCount} product(s) ${isFlashSale ? "to" : "from"} Flash Sale`,
+        request,
+    });
+
+    return {
+        matchedCount: result.matchedCount,
+        modifiedCount: result.modifiedCount,
+        isFlashSale,
+    };
+}

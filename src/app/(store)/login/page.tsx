@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import KinzoLogo from "@/components/shared/kinzo-logo";
 import { MotionFadeIn } from "@/components/shared/motion-primitives";
 import { showError } from "@/lib/sweetalert";
 
@@ -113,11 +114,8 @@ function LoginForm() {
             <MotionFadeIn className="w-full max-w-md">
                 <section className="glass-card rounded-2xl p-6 sm:p-8">
                     <div className="mb-6 text-center">
-                        <Link href="/" className="inline-flex items-center gap-2">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-sm font-bold text-white shadow-sm">
-                                K
-                            </span>
-                            <span className="text-2xl font-bold tracking-tight">KINZO</span>
+                        <Link href="/" className="inline-flex items-center justify-center">
+                            <KinzoLogo />
                         </Link>
 
                         <h1 className="mt-4 text-xl font-bold">

@@ -47,6 +47,7 @@ type ProductDetails = {
   isFeatured: boolean;
   isTopSelling: boolean;
   isNewArrival: boolean;
+  isFlashSale?: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
   images: ProductImage[];
@@ -95,6 +96,7 @@ export default function EditProductPage() {
   const [isFeatured, setIsFeatured] = useState(false);
   const [isTopSelling, setIsTopSelling] = useState(false);
   const [isNewArrival, setIsNewArrival] = useState(false);
+  const [isFlashSale, setIsFlashSale] = useState(false);
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
 
@@ -180,6 +182,7 @@ export default function EditProductPage() {
         setIsFeatured(Boolean(item.isFeatured));
         setIsTopSelling(Boolean(item.isTopSelling));
         setIsNewArrival(Boolean(item.isNewArrival));
+        setIsFlashSale(Boolean(item.isFlashSale));
         setSeoTitle(item.seoTitle ?? "");
         setSeoDescription(item.seoDescription ?? "");
       } catch (loadError) {
@@ -458,6 +461,7 @@ export default function EditProductPage() {
           isFeatured,
           isTopSelling,
           isNewArrival,
+          isFlashSale,
           seoTitle: seoTitle.trim() || null,
           seoDescription: seoDescription.trim() || null,
           images: imagePayload,
@@ -765,7 +769,7 @@ export default function EditProductPage() {
             </label>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
               <input type="checkbox" checked={isFeatured} onChange={(event) => setIsFeatured(event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
               <span><span className="block text-sm font-medium">Featured</span><span className="text-xs text-muted-foreground">Highlight this product</span></span>
@@ -779,6 +783,11 @@ export default function EditProductPage() {
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
               <input type="checkbox" checked={isNewArrival} onChange={(event) => setIsNewArrival(event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
               <span><span className="block text-sm font-medium">New Arrival</span><span className="text-xs text-muted-foreground">Mark as newly added</span></span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-secondary/30 bg-secondary/5 p-3">
+              <input type="checkbox" checked={isFlashSale} onChange={(event) => setIsFlashSale(event.target.checked)} className="mt-1 h-4 w-4 accent-secondary" />
+              <span><span className="block text-sm font-medium text-secondary">Flash Sale</span><span className="text-xs text-muted-foreground">Include in Flash Sale</span></span>
             </label>
           </div>
         </section>

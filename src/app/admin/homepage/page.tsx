@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -24,6 +24,7 @@ type Banner = {
   imageAlt: string;
   ctaLabel: string;
   ctaUrl: string;
+  placement?: "HERO" | "MID_PAGE";
   isActive: boolean;
   sortOrder: number;
 };
@@ -43,6 +44,7 @@ type BannerForm = {
   imageAlt: string;
   ctaLabel: string;
   ctaUrl: string;
+  placement: "HERO" | "MID_PAGE";
   isActive: boolean;
   sortOrder: number;
 };
@@ -52,7 +54,8 @@ const emptyForm: BannerForm = {
   subtitle: "",
   imageAlt: "",
   ctaLabel: "",
-  ctaUrl: "/products",
+  ctaUrl: "/shop",
+  placement: "HERO",
   isActive: true,
   sortOrder: 0,
 };
@@ -151,6 +154,7 @@ export default function AdminHomepagePage() {
       imageAlt: banner.imageAlt,
       ctaLabel: banner.ctaLabel,
       ctaUrl: banner.ctaUrl,
+      placement: banner.placement === "MID_PAGE" ? "MID_PAGE" : "HERO",
       isActive: banner.isActive,
       sortOrder: banner.sortOrder,
     });
@@ -186,6 +190,7 @@ export default function AdminHomepagePage() {
       if (selectedFile) {
         const uploadData = new FormData();
         uploadData.append("file", selectedFile);
+        uploadData.append("folder", "banners");
 
         const uploadResponse = await fetch("/api/admin/uploads/images", {
           method: "POST",
@@ -462,6 +467,22 @@ export default function AdminHomepagePage() {
                     <span className="text-xs text-muted-foreground">Use an internal path beginning with /</span>
                   </label>
                   <label className="space-y-1.5 text-sm">
+                    <span className="font-medium">Placement *</span>
+                    <select
+                      value={form.placement}
+                      onChange={(event) =>
+                        setForm({
+                          ...form,
+                          placement: event.target.value === "MID_PAGE" ? "MID_PAGE" : "HERO",
+                        })
+                      }
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary"
+                    >
+                      <option value="HERO">Hero Banner (Top)</option>
+                      <option value="MID_PAGE">Mid-Page Collection Banner</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-sm">
                     <span className="font-medium">Display order</span>
                     <input
                       type="number"
@@ -525,6 +546,9 @@ export default function AdminHomepagePage() {
                         alt={banner.imageAlt}
                         className="h-full w-full object-cover"
                       />
+                      <span className="absolute left-3 top-3 rounded-full bg-primary/90 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                        {banner.placement === "MID_PAGE" ? "MID_PAGE" : "HERO"}
+                      </span>
                       <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-semibold ${
                         banner.isActive
                           ? "bg-emerald-600 text-white"

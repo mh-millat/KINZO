@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Package, ShoppingBag, Trash2, ArrowRight, RefreshCw } from "lucide-react";
 import { showConfirm, showErrorToast, showSuccess } from "@/lib/sweetalert";
+import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 import {
   clearGuestCartItems,
   readGuestCartItems,
@@ -77,6 +78,7 @@ function buildGuestCartState(guestItems: GuestCartItem[]): Cart {
 
 export default function CartPageClient() {
   const router = useRouter();
+  const { setCartCountDirect } = useStorefrontState();
   const [cart, setCart] = useState<Cart | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -176,22 +178,40 @@ export default function CartPageClient() {
 
   useEffect(() => {
     if (!cart) return;
-    window.dispatchEvent(
-      new CustomEvent("kinzo:cart-updated", {
-        detail: { count: cart.totalItems },
-      }),
+    setCartCountDirect(cart.totalItems);
+  }, [cart, setCartCountDirect]);
+
+  const recalculateCart = (items: CartItem[]): Cart => {
+    const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
+    const availableItemsCount = items.filter((i) => i.isAvailable).length;
+    const unavailableItemsCount = items.length - availableItemsCount;
+    const subtotalMinor = items.reduce(
+      (sum, i) => sum + i.unitPriceMinor * i.quantity,
+      0,
     );
-  }, [cart]);
+    return {
+      items,
+      totalItems,
+      availableItemsCount,
+      unavailableItemsCount,
+      subtotalMinor,
+    };
+  };
 
   const updateQuantity = async (item: CartItem, quantity: number) => {
-    if (quantity < 1 || quantity > item.availableQty || busyId) return;
+    if (quantity < 1 || quantity > item.availableQty || !cart) return;
 
     if (isGuest) {
       setCart(buildGuestCartState(updateGuestCartItemQuantity(item._id, quantity)));
       return;
     }
 
-    setBusyId(item._id);
+    const previousCart = cart;
+    const optimisticItems = cart.items.map((current) =>
+      current._id === item._id ? { ...current, quantity } : current,
+    );
+    setCart(recalculateCart(optimisticItems));
+
     try {
       const response = await fetch("/api/cart/items", {
         method: "PATCH",
@@ -216,25 +236,26 @@ export default function CartPageClient() {
 
       setCart(data.cart);
     } catch (error) {
+      setCart(previousCart);
       await showErrorToast({
         title: "Could not update quantity",
         text: error instanceof Error ? error.message : "Please try again.",
       });
-    } finally {
-      setBusyId(null);
     }
   };
 
   const removeItem = async (item: CartItem) => {
-    if (busyId) return;
+    if (!cart) return;
 
     if (isGuest) {
       setCart(buildGuestCartState(removeGuestCartItem(item._id)));
-      await showSuccess({ title: "Item removed", text: "The item was removed from your cart." });
       return;
     }
 
-    setBusyId(item._id);
+    const previousCart = cart;
+    const optimisticItems = cart.items.filter((current) => current._id !== item._id);
+    setCart(recalculateCart(optimisticItems));
+
     try {
       const response = await fetch(`/api/cart/items/${encodeURIComponent(item._id)}`, {
         method: "DELETE",
@@ -254,14 +275,12 @@ export default function CartPageClient() {
       }
 
       setCart(data.cart);
-      await showSuccess({ title: "Item removed", text: "The item was removed from your cart." });
     } catch (error) {
+      setCart(previousCart);
       await showErrorToast({
         title: "Could not remove item",
         text: error instanceof Error ? error.message : "Please try again.",
       });
-    } finally {
-      setBusyId(null);
     }
   };
 
@@ -280,11 +299,11 @@ export default function CartPageClient() {
     if (isGuest) {
       clearGuestCartItems();
       setCart(buildGuestCartState([]));
-      await showSuccess({ title: "Cart cleared", text: "All items have been removed." });
       return;
     }
 
-    setClearing(true);
+    const previousCart = cart;
+    setCart(recalculateCart([]));
     try {
       const response = await fetch("/api/cart", {
         method: "DELETE",
@@ -304,14 +323,12 @@ export default function CartPageClient() {
       }
 
       setCart(data.cart);
-      await showSuccess({ title: "Cart cleared", text: "All items have been removed." });
     } catch (error) {
+      setCart(previousCart);
       await showErrorToast({
         title: "Could not clear cart",
         text: error instanceof Error ? error.message : "Please try again.",
       });
-    } finally {
-      setClearing(false);
     }
   };
 

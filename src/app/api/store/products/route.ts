@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import { getStorefrontCategories } from "@/lib/store/storefront.service";
+import { getStorefrontProductListing } from "@/lib/store/storefront-listing.service";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,25 @@ export async function GET(request: NextRequest) {
             window: "1 m",
         });
         if (rateLimited) return rateLimited;
+
+        const q = request.nextUrl.searchParams.get("q")?.trim();
+        if (q) {
+            const result = await getStorefrontProductListing({
+                search: q,
+                limit: 6,
+            });
+            return NextResponse.json(
+                {
+                    success: true,
+                    data: { products: result.products },
+                },
+                {
+                    headers: {
+                        "Cache-Control": "private, no-store, max-age=0",
+                    },
+                },
+            );
+        }
 
         const categories = await getStorefrontCategories();
 

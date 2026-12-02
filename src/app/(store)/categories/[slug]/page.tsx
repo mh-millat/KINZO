@@ -22,6 +22,7 @@ export default async function StoreCategoryPage({
   if (!result) notFound();
 
   const { category, products, pagination } = result;
+  const customBanner = category.bannerUrl || null;
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-6 text-foreground sm:px-6">
@@ -38,17 +39,31 @@ export default async function StoreCategoryPage({
       </nav>
 
       <MotionFadeIn>
-        <header className="glass-card mb-6 rounded-2xl bg-gradient-to-br from-primary/15 via-card to-secondary/10 px-5 py-6 sm:px-7">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
-            KINZO COLLECTION
-          </p>
-          <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
-            {category.name}
-          </h1>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            {pagination.totalProducts}{" "}
-            {pagination.totalProducts === 1 ? "product" : "products"} available
-          </p>
+        <header className="glass-card relative isolate mb-6 flex min-h-32 items-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 via-card to-secondary/10 px-5 py-6 sm:min-h-40 sm:px-7">
+          {customBanner && (
+            <>
+              <img
+                src={customBanner}
+                alt={category.name}
+                fetchPriority="high"
+                className="absolute inset-0 -z-20 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0D0F14]/85 via-[#0D0F14]/50 to-transparent" />
+            </>
+          )}
+
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              KINZO COLLECTION
+            </p>
+            <h1 className={`mt-1 text-xl font-bold tracking-tight sm:text-2xl ${customBanner ? "text-white" : "text-foreground"}`}>
+              {category.name}
+            </h1>
+            <p className={`mt-1 text-xs ${customBanner ? "text-white/80" : "text-muted-foreground"}`}>
+              {pagination.totalProducts}{" "}
+              {pagination.totalProducts === 1 ? "product" : "products"} available
+            </p>
+          </div>
         </header>
       </MotionFadeIn>
 
@@ -100,7 +115,7 @@ export default async function StoreCategoryPage({
           )}
         </>
       ) : (
-        <div className="glass-card rounded-2xl px-5 py-12 text-center">
+        <div className="glass-card rounded-xl px-5 py-12 text-center">
           <h2 className="text-sm font-semibold text-foreground">
             No products in this collection yet
           </h2>

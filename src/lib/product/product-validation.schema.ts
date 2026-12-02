@@ -1,4 +1,4 @@
-﻿
+
 import { z } from "zod";
 import { isValidProductImageUrl } from "./product-image-url";
 
@@ -67,6 +67,7 @@ export const createProductSchema = z
     isFeatured: z.boolean().default(false),
     isTopSelling: z.boolean().default(false),
     isNewArrival: z.boolean().default(false),
+    isFlashSale: z.boolean().default(false),
 
     seoTitle: z.string().trim().max(200).nullable().optional(),
     seoDescription: z.string().trim().max(500).nullable().optional(),
@@ -150,6 +151,7 @@ export const updateProductSchema = z
     isFeatured: z.boolean().optional(),
     isTopSelling: z.boolean().optional(),
     isNewArrival: z.boolean().optional(),
+    isFlashSale: z.boolean().optional(),
 
     seoTitle: z.string().trim().max(200).nullable().optional(),
     seoDescription: z.string().trim().max(500).nullable().optional(),

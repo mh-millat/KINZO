@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag, Trash2, ArrowLeft, LogIn } from "lucide-react";
-import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
+import { showConfirm, showError, showErrorToast, showSuccess } from "@/lib/sweetalert";
+import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 
 type WishlistProduct = {
   _id: string;
@@ -36,6 +37,7 @@ const money = (amountMinor: number, currency = "BDT") =>
   }).format(amountMinor / 100);
 
 export default function WishlistPage() {
+  const { setWishlistIdsFromServer } = useStorefrontState();
   const [wishlist, setWishlist] = useState<Wishlist | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -68,6 +70,9 @@ export default function WishlistPage() {
       }
 
       setWishlist(data.wishlist);
+      setWishlistIdsFromServer(
+        (data.wishlist.items as WishlistItem[]).map((item) => item.productId),
+      );
     } catch {
       setError("We could not load your wishlist. Please try again.");
     } finally {
@@ -106,6 +111,9 @@ export default function WishlistPage() {
       }
 
       setWishlist(data.wishlist);
+      setWishlistIdsFromServer(
+        (data.wishlist.items as WishlistItem[]).map((item) => item.productId),
+      );
     } catch {
       await showError({
         title: "Unable to remove item",

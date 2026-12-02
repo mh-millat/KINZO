@@ -89,9 +89,17 @@ export type StorefrontListingResult = {
 export async function getStorefrontProductListing(options?: {
     page?: number;
     brandId?: string;
+    categoryId?: string;
     search?: string;
+    sort?: "newest";
+    flashSale?: boolean;
+    limit?: number;
 }): Promise<StorefrontListingResult> {
     const page = normalizePage(options?.page ?? 1);
+    const pageSize =
+        options?.limit && Number.isSafeInteger(options.limit) && options.limit > 0
+            ? Math.min(options.limit, 48)
+            : PAGE_SIZE;
     const rawSearch = options?.search?.trim().slice(0, 100) ?? "";
     const search = normalizeProductSearchName(rawSearch);
 
@@ -106,7 +114,7 @@ export async function getStorefrontProductListing(options?: {
                 products: [],
                 pagination: {
                     page,
-                    pageSize: PAGE_SIZE,
+                    pageSize,
                     totalProducts: 0,
                     totalPages: 0,
                     hasPrevious: false,
@@ -116,6 +124,28 @@ export async function getStorefrontProductListing(options?: {
         }
 
         filter.brandId = new ObjectId(options.brandId);
+    }
+
+    if (options?.categoryId) {
+        if (!ObjectId.isValid(options.categoryId)) {
+            return {
+                products: [],
+                pagination: {
+                    page,
+                    pageSize,
+                    totalProducts: 0,
+                    totalPages: 0,
+                    hasPrevious: false,
+                    hasNext: false,
+                },
+            };
+        }
+
+        filter.categoryId = new ObjectId(options.categoryId);
+    }
+
+    if (options?.flashSale) {
+        filter.isFlashSale = true;
     }
 
     if (search) {
@@ -140,9 +170,9 @@ export async function getStorefrontProductListing(options?: {
                 publishedAt: 1,
             },
         })
-            .sort(search ? { nameSearch: 1, _id: 1 } : { publishedAt: -1, _id: -1 })
-            .skip((page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
+            .sort(search && options?.sort !== "newest" ? { nameSearch: 1, _id: 1 } : { publishedAt: -1, _id: -1 })
+            .skip((page - 1) * pageSize)
+            .limit(pageSize)
             .toArray(),
     ]);
 
@@ -258,13 +288,13 @@ export async function getStorefrontProductListing(options?: {
         }];
     });
 
-    const totalPages = Math.ceil(totalProducts / PAGE_SIZE);
+    const totalPages = Math.ceil(totalProducts / pageSize);
 
     return {
         products: displayedProducts,
         pagination: {
             page,
-            pageSize: PAGE_SIZE,
+            pageSize,
             totalProducts,
             totalPages,
             hasPrevious: page > 1,

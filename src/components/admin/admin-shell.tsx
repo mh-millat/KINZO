@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import ThemeToggle from "@/components/shared/theme-toggle";
+import KinzoLogo from "@/components/shared/kinzo-logo";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type AdminRole = "ADMIN" | "OWNER";
@@ -145,15 +146,12 @@ export default function AdminShell({
     return (
       <>
         <div className="mb-5 flex items-center gap-3 px-1.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-base font-bold text-white shadow-sm">
-            K
-          </div>
+          {expanded ? <KinzoLogo /> : <KinzoLogo compact />}
           <div
             className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ${
               expanded ? "w-auto opacity-100" : "w-0 opacity-0"
             }`}
           >
-            <p className="text-base font-bold tracking-wide">KINZO</p>
             <p className="text-[11px] text-muted-foreground">Management Panel</p>
           </div>
         </div>

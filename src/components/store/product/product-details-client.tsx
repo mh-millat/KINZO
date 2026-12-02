@@ -9,11 +9,8 @@ import {
     Check,
     Package,
 } from "lucide-react";
-import {
-    showSuccess,
-    showErrorToast,
-} from "@/lib/sweetalert";
-import { addGuestCartItem } from "@/lib/cart/guest-cart.client";
+import { showErrorToast } from "@/lib/sweetalert";
+import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 
 type ProductImage = {
     imageUrl: string;
@@ -55,10 +52,10 @@ export default function ProductDetailsClient({
 }: {
     product: ProductDetails;
 }) {
+    const { optimisticAddToCart } = useStorefrontState();
     const [selectedVariantId, setSelectedVariantId] = useState("");
     const [quantity, setQuantity] = useState(1);
     const [activeImage, setActiveImage] = useState(0);
-    const [adding, setAdding] = useState(false);
 
     const selectedVariant = useMemo(
         () => product.variants.find(
@@ -97,9 +94,9 @@ export default function ProductDetailsClient({
         setActiveImage(0);
     }
 
-    async function handleAddToCart() {
+    function handleAddToCart() {
         if (product.hasVariants && !selectedVariant) {
-            await showErrorToast({
+            void showErrorToast({
                 title: "Choose an option",
                 text: "Please select a product option first.",
             });
@@ -107,76 +104,24 @@ export default function ProductDetailsClient({
         }
 
         if (!canAdd || quantity > availableQty) {
-            await showErrorToast({
+            void showErrorToast({
                 title: "Currently unavailable",
                 text: "Please check the available stock.",
             });
             return;
         }
 
-        setAdding(true);
-
-        try {
-            const response = await fetch("/api/cart", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                },
-                credentials: "same-origin",
-                body: JSON.stringify({
-                    productId: product.id,
-                    ...(selectedVariant
-                        ? { variantId: selectedVariant.id }
-                        : {}),
-                    quantity,
-                }),
-            });
-
-            const data = await response.json().catch(() => null);
-
-            if (response.status === 401) {
-                addGuestCartItem({
-                    productId: product.id,
-                    ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
-                    quantity,
-                    unitPriceMinor: currentPrice,
-                    productNameSnapshot: selectedVariant
-                        ? `${product.name} (${selectedVariant.name})`
-                        : product.name,
-                    imageSnapshot: currentImages[0]?.imageUrl ?? null,
-                    availableQty,
-                });
-                await showSuccess({
-                    title: "Added to cart",
-                    text: "Saved to your guest cart. Sign in at checkout to place your order.",
-                });
-                window.dispatchEvent(new Event("kinzo:cart-updated"));
-                return;
-            }
-
-            if (!response.ok || !data?.success) {
-                throw new Error("CART_REQUEST_FAILED");
-            }
-
-            window.dispatchEvent(
-                new CustomEvent("kinzo:cart-updated", {
-                    detail: { count: data?.cart?.totalItems },
-                }),
-            );
-
-            await showSuccess({
-                title: "Added to cart",
-                text: "Your product has been added to the cart.",
-            });
-        } catch {
-            await showErrorToast({
-                title: "Unable to add product",
-                text: "Please try again. Your cart has not been changed by this page.",
-            });
-        } finally {
-            setAdding(false);
-        }
+        void optimisticAddToCart({
+            productId: product.id,
+            ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
+            quantity,
+            unitPriceMinor: currentPrice,
+            productNameSnapshot: selectedVariant
+                ? `${product.name} (${selectedVariant.name})`
+                : product.name,
+            imageSnapshot: currentImages[0]?.imageUrl ?? null,
+            availableQty,
+        });
     }
 
     return (
@@ -338,7 +283,7 @@ export default function ProductDetailsClient({
                             <button
                                 type="button"
                                 onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                                disabled={quantity <= 1 || adding}
+                                disabled={quantity <= 1}
                                 className="flex h-full w-9 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
                                 aria-label="Decrease quantity"
                             >
@@ -350,7 +295,7 @@ export default function ProductDetailsClient({
                             <button
                                 type="button"
                                 onClick={() => setQuantity((value) => Math.min(availableQty, value + 1))}
-                                disabled={!canAdd || quantity >= availableQty || adding}
+                                disabled={!canAdd || quantity >= availableQty}
                                 className="flex h-full w-9 items-center justify-center text-muted-foreground transition hover:text-primary disabled:opacity-40"
                                 aria-label="Increase quantity"
                             >
@@ -361,11 +306,11 @@ export default function ProductDetailsClient({
                         <button
                             type="button"
                             onClick={handleAddToCart}
-                            disabled={adding || !canAdd}
-                            className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:min-w-44"
+                            disabled={!canAdd}
+                            className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:min-w-44"
                         >
                             <ShoppingCart className="h-3.5 w-3.5" />
-                            {adding ? "Adding..." : "Add to Cart"}
+                            Add to Cart
                         </button>
                     </div>
 

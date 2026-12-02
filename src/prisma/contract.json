@@ -793,6 +793,20 @@
           },
           "Category": {
             "fields": {
+              "bannerPublicId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "bannerUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -811,6 +825,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "imagePublicId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
                   "kind": "scalar"
                 }
               },
@@ -868,6 +889,12 @@
             "storage": {
               "collection": "categories",
               "fields": {
+                "bannerPublicId": {
+                  "field": "bannerPublicId"
+                },
+                "bannerUrl": {
+                  "field": "bannerUrl"
+                },
                 "createdAt": {
                   "field": "createdAt"
                 },
@@ -876,6 +903,9 @@
                 },
                 "id": {
                   "field": "_id"
+                },
+                "imagePublicId": {
+                  "field": "imagePublicId"
                 },
                 "imageUrl": {
                   "field": "imageUrl"
@@ -2222,6 +2252,13 @@
                   "kind": "scalar"
                 }
               },
+              "isFlashSale": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "isNewArrival": {
                 "nullable": false,
                 "type": {
@@ -2337,6 +2374,9 @@
                 },
                 "isFeatured": {
                   "field": "isFeatured"
+                },
+                "isFlashSale": {
+                  "field": "isFlashSale"
                 },
                 "isNewArrival": {
                   "field": "isNewArrival"
@@ -3992,10 +4032,28 @@
                     "_id": {
                       "bsonType": "objectId"
                     },
+                    "bannerPublicId": {
+                      "bsonType": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "bannerUrl": {
+                      "bsonType": [
+                        "null",
+                        "string"
+                      ]
+                    },
                     "createdAt": {
                       "bsonType": "date"
                     },
                     "description": {
+                      "bsonType": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "imagePublicId": {
                       "bsonType": [
                         "null",
                         "string"
@@ -5387,6 +5445,20 @@
                   ],
                   "kind": "mongo-index",
                   "name": "isNewArrival_1_status_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "isFlashSale"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "status"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "isFlashSale_1_status_1"
                 }
               ],
               "kind": "mongo-collection",
@@ -5426,6 +5498,9 @@
                       "bsonType": "string"
                     },
                     "isFeatured": {
+                      "bsonType": "bool"
+                    },
+                    "isFlashSale": {
                       "bsonType": "bool"
                     },
                     "isNewArrival": {
@@ -5488,6 +5563,7 @@
                     "currency",
                     "description",
                     "isFeatured",
+                    "isFlashSale",
                     "isNewArrival",
                     "isTopSelling",
                     "name",
@@ -6194,7 +6270,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "2edf5755b3dd0076be62a54c2406f0e4dfd0efe6f94d69c3342d2ad763ee93dd"
+    "storageHash": "b162a32f7d8cd2066375ca23400ee14523aae48c3c9a30cbaed457339b844510"
   },
   "execution": {
     "executionHash": "8618b382fc755e1c3745d4c4ce5e7b2cb81af1aeb30ab4af89eca3294cb80714",

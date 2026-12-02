@@ -1,10 +1,18 @@
-﻿
 "use client";
 
 import { useEffect, useState } from "react";
-import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  LogOut,
+  Package,
+  RefreshCw,
+  ShieldCheck,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
+import { MotionFadeIn } from "@/components/shared/motion-primitives";
+import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type OrderItem = {
   productName: string;
@@ -44,24 +52,48 @@ function StatusBadge({ value }: { value: string }) {
   const normalized = value.toUpperCase();
 
   const styles: Record<string, string> = {
-    PENDING: "bg-yellow-100 text-yellow-800",
-    CONFIRMED: "bg-blue-100 text-blue-800",
-    PROCESSING: "bg-blue-100 text-blue-800",
-    SHIPPED: "bg-purple-100 text-purple-800",
-    DELIVERED: "bg-green-100 text-green-800",
-    PAID: "bg-green-100 text-green-800",
-    FAILED: "bg-red-100 text-red-800",
-    CANCELLED: "bg-red-100 text-red-800",
+    PENDING: "border border-secondary/35 bg-secondary/15 text-secondary",
+    CONFIRMED: "border border-primary/35 bg-primary/15 text-primary",
+    PROCESSING: "border border-primary/35 bg-primary/15 text-primary",
+    SHIPPED: "border border-primary/35 bg-primary/15 text-primary",
+    DELIVERED: "border border-primary/35 bg-primary/15 text-primary",
+    PAID: "border border-primary/35 bg-primary/15 text-primary",
+    FAILED: "border border-secondary/35 bg-secondary/15 text-secondary",
+    CANCELLED: "border border-secondary/35 bg-secondary/15 text-secondary",
   };
 
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-        styles[normalized] ?? "bg-muted text-muted-foreground"
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+        styles[normalized] ?? "border border-border bg-muted text-muted-foreground"
       }`}
     >
       {normalized.replaceAll("_", " ")}
     </span>
+  );
+}
+
+function OrderItemThumbnail({ src, alt }: { src: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-[#151922]/80 text-muted-foreground">
+        <Package size={16} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover"
+      />
+    </div>
   );
 }
 
@@ -111,12 +143,13 @@ export default function OrderHistoryPage() {
     let active = true;
 
     async function loadOrders() {
+      setLoading(true);
+      setError("");
+
       try {
         const response = await fetch("/api/orders", {
           method: "GET",
-          headers: {
-            Accept: "application/json",
-          },
+          headers: { Accept: "application/json" },
           cache: "no-store",
         });
 
@@ -129,7 +162,7 @@ export default function OrderHistoryPage() {
         if (active) {
           setOrders(data.orders ?? []);
         }
-      } catch (err) {
+      } catch {
         if (active) {
           setError("Unable to load your orders. Please try again.");
         }
@@ -140,7 +173,7 @@ export default function OrderHistoryPage() {
       }
     }
 
-    loadOrders();
+    void loadOrders();
 
     return () => {
       active = false;
@@ -148,36 +181,38 @@ export default function OrderHistoryPage() {
   }, [retryCount]);
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-8">
-          <p className="text-sm font-medium text-muted-foreground">
-            My Account
-          </p>
-          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
-            My Orders
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            View and track your KINZO purchases.
-          </p>
-        </div>
+    <main className="mx-auto min-h-[65vh] max-w-6xl space-y-5 px-4 py-6 text-foreground sm:px-6">
+      <MotionFadeIn>
+        <section className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 sm:p-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              My Account
+            </p>
+            <h1 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+              My Orders
+            </h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              View and track your KINZO purchases.
+            </p>
+          </div>
 
-        <section className="mb-8 rounded-xl border border-border bg-card p-5">
-          <h2 className="text-base font-semibold">Account Security</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your KINZO sign-in sessions.
-          </p>
-
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+            >
+              <UserRound size={13} />
+              Profile
+            </Link>
             <button
               type="button"
               disabled={logoutLoading}
-              onClick={() => performLogout("/api/auth/logout")}
-              className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
+              onClick={() => void performLogout("/api/auth/logout")}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted disabled:opacity-60"
             >
+              <LogOut size={13} />
               {logoutLoading ? "Please wait..." : "Logout"}
             </button>
-
             <button
               type="button"
               disabled={logoutLoading}
@@ -193,71 +228,68 @@ export default function OrderHistoryPage() {
                   await performLogout("/api/auth/logout-all");
                 }
               }}
-              className="rounded-lg border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-600 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-secondary/35 bg-secondary/10 px-3 py-1.5 text-xs font-semibold text-secondary transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-60"
             >
+              <ShieldCheck size={13} />
               Logout Other Devices
             </button>
           </div>
         </section>
-        {loading && (
-          <div className="rounded-xl border border-border bg-card p-10 text-center">
-            <p className="text-sm text-muted-foreground">
-              Loading your orders...
-            </p>
-          </div>
-        )}
+      </MotionFadeIn>
 
-        {!loading && error && (
-          <div className="rounded-xl border border-border bg-card p-8 text-center">
-            <h2 className="text-lg font-semibold">
-              Unable to load orders
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">{error}</p>
-            <button
-              onClick={() => setRetryCount((count) => count + 1)}
-              className="mt-5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
+      {loading && (
+        <div className="glass-card rounded-2xl p-8 text-center text-xs text-muted-foreground">
+          <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-primary" />
+          Loading your orders...
+        </div>
+      )}
 
-        {!loading && !error && orders.length === 0 && (
-          <div className="rounded-xl border border-border bg-card px-6 py-14 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted text-3xl">
-              Ã°Å¸â€ºÂÃ¯Â¸Â
-            </div>
-            <h2 className="mt-5 text-xl font-semibold">
-              No orders yet
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              You have not placed any orders yet.
-            </p>
-            <Link
-              href="/"
-              className="mt-6 inline-flex rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
-            >
-              Start Shopping
-            </Link>
-          </div>
-        )}
+      {!loading && error && (
+        <div className="glass-card rounded-2xl p-6 text-center">
+          <h2 className="text-sm font-semibold">Unable to load orders</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
+          >
+            <RefreshCw size={13} /> Try Again
+          </button>
+        </div>
+      )}
 
-        {!loading && !error && orders.length > 0 && (
-          <div className="space-y-5">
-            {orders.map((order) => (
-              <section
-                key={order.orderId}
-                className="overflow-hidden rounded-xl border border-border bg-card"
-              >
-                <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+      {!loading && !error && orders.length === 0 && (
+        <div className="glass-card rounded-2xl px-6 py-10 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+            <ShoppingBag size={22} />
+          </div>
+          <h2 className="mt-3 text-sm font-semibold">No orders yet</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            You have not placed any orders yet.
+          </p>
+          <Link
+            href="/shop"
+            className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-secondary hover:text-secondary-foreground"
+          >
+            Start Shopping
+          </Link>
+        </div>
+      )}
+
+      {!loading && !error && orders.length > 0 && (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <MotionFadeIn key={order.orderId}>
+              <section className="glass-card overflow-hidden rounded-2xl">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div>
-                    <p className="text-xs text-muted-foreground">
-                      Order Number
-                    </p>
-                    <h2 className="mt-1 font-bold">
-                      {order.orderNumber}
-                    </h2>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-muted-foreground">Order</span>
+                      <h2 className="text-xs font-bold text-foreground sm:text-sm">
+                        {order.orderNumber}
+                      </h2>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {new Date(order.createdAt).toLocaleString("en-BD", {
                         dateStyle: "medium",
                         timeStyle: "short",
@@ -265,55 +297,39 @@ export default function OrderHistoryPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     <StatusBadge value={order.status} />
                     <StatusBadge value={order.paymentStatus} />
                   </div>
                 </div>
 
-                <div className="space-y-4 p-5">
+                <div className="divide-y divide-border/60 px-4">
                   {order.items.map((item, index) => (
                     <div
                       key={`${order.orderId}-${index}`}
-                      className="flex items-center gap-4"
+                      className="flex items-center gap-3 py-2.5"
                     >
-                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.productName}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-xl">
-                            Ã°Å¸â€œÂ¦
-                          </div>
-                        )}
-                      </div>
+                      <OrderItemThumbnail src={item.image} alt={item.productName} />
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="line-clamp-2 text-sm font-medium">
+                        <h3 className="truncate text-xs font-medium text-foreground">
                           {item.productName}
                         </h3>
-                        {item.sku && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            SKU: {item.sku}
-                          </p>
-                        )}
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
                           Qty: {item.quantity}
+                          {item.sku ? ` • SKU: ${item.sku}` : ""}
                         </p>
                       </div>
 
-                      <p className="shrink-0 text-sm font-semibold">
+                      <p className="shrink-0 text-xs font-semibold text-foreground">
                         {money(item.lineTotalMinor)}
                       </p>
                     </div>
                   ))}
                 </div>
 
-                <div className="border-t border-border bg-muted/30 p-5">
-                  <div className="ml-auto max-w-xs space-y-2 text-sm">
+                <div className="border-t border-border bg-muted/25 px-4 py-3">
+                  <div className="ml-auto max-w-xs space-y-1 text-xs">
                     <div className="flex justify-between gap-4">
                       <span className="text-muted-foreground">Subtotal</span>
                       <span>{money(order.subtotalMinor)}</span>
@@ -321,19 +337,15 @@ export default function OrderHistoryPage() {
 
                     {order.discountMinor > 0 && (
                       <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          Discount
-                        </span>
-                        <span className="text-green-600">
+                        <span className="text-muted-foreground">Discount</span>
+                        <span className="text-secondary">
                           -{money(order.discountMinor)}
                         </span>
                       </div>
                     )}
 
                     <div className="flex justify-between gap-4">
-                      <span className="text-muted-foreground">
-                        Delivery Charge
-                      </span>
+                      <span className="text-muted-foreground">Delivery Charge</span>
                       <span>{money(order.shippingChargeMinor)}</span>
                     </div>
 
@@ -344,31 +356,22 @@ export default function OrderHistoryPage() {
                       </div>
                     )}
 
-                    <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-bold">
+                    <div className="flex justify-between gap-4 border-t border-border pt-2 text-xs font-bold">
                       <span>Total</span>
-                      <span>{money(order.totalMinor)}</span>
+                      <span className="text-primary">{money(order.totalMinor)}</span>
                     </div>
 
-                    <div className="pt-2 text-xs text-muted-foreground">
-                      Payment: {order.paymentMethod}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
+                      <span>Payment: {order.paymentMethod}</span>
+                      {order.couponCode && <span>Coupon: {order.couponCode}</span>}
                     </div>
-
-                    {order.couponCode && (
-                      <div className="text-xs text-muted-foreground">
-                        Coupon: {order.couponCode}
-                      </div>
-                    )}
                   </div>
                 </div>
               </section>
-            ))}
-          </div>
-        )}
-      </div>
+            </MotionFadeIn>
+          ))}
+        </div>
+      )}
     </main>
   );
 }
-
-
-
-

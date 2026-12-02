@@ -14,6 +14,29 @@ const ALLOWED_MIME_TYPES = [
   "image/webp",
 ] as const;
 
+const ALLOWED_UPLOAD_FOLDERS = {
+  products: "kinzo/products",
+  banners: "kinzo/banners",
+  categories: "kinzo/categories",
+} as const;
+
+export type UploadFolderKey = keyof typeof ALLOWED_UPLOAD_FOLDERS;
+
+const ALLOWED_PUBLIC_ID_PREFIXES = [
+  "kinzo/products/",
+  "kinzo/banners/",
+  "kinzo/categories/",
+] as const;
+
+function isAllowedPublicId(publicId: unknown): publicId is string {
+  return (
+    typeof publicId === "string" &&
+    ALLOWED_PUBLIC_ID_PREFIXES.some((prefix) => publicId.startsWith(prefix)) &&
+    !publicId.includes("..") &&
+    publicId.length <= 500
+  );
+}
+
 export class ProductImageUploadError extends Error {
   constructor(
     message: string,
@@ -130,6 +153,7 @@ async function checkUploadLimit(userId: string): Promise<void> {
 export async function uploadProductImage(
   file: File,
   userId: string,
+  folderKey: UploadFolderKey = "products",
 ) {
   if (!env.CLOUDINARY_CLOUD_NAME ||
       !env.CLOUDINARY_API_KEY ||
@@ -180,7 +204,7 @@ export async function uploadProductImage(
     }>((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
-          folder: "kinzo/products",
+          folder: ALLOWED_UPLOAD_FOLDERS[folderKey] ?? "kinzo/products",
           context: { kinzo_uploader_id: userId },
           resource_type: "image",
           allowed_formats: ["jpg", "jpeg", "png", "webp"],
@@ -234,10 +258,7 @@ export async function verifyUploadedProductImage(
   }
 
   if (
-    typeof publicId !== "string" ||
-    !publicId.startsWith("kinzo/products/") ||
-    publicId.includes("..") ||
-    publicId.length > 500 ||
+    !isAllowedPublicId(publicId) ||
     typeof imageUrl !== "string" ||
     imageUrl.length > 2048
   ) {
@@ -288,12 +309,7 @@ export async function deleteUploadedProductImage(
     );
   }
 
-  if (
-    typeof publicId !== "string" ||
-    !publicId.startsWith("kinzo/products/") ||
-    publicId.includes("..") ||
-    publicId.length > 500
-  ) {
+  if (!isAllowedPublicId(publicId)) {
     throw new ProductImageUploadError(
       "Invalid product image reference.",
       400,

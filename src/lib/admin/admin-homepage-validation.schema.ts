@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 
 const safeCtaUrl = z.string()
   .trim()
@@ -16,6 +16,7 @@ export const homepageBannerSchema = z.object({
   imageAlt: z.string().trim().min(1).max(150),
   ctaLabel: z.string().trim().max(40).default(""),
   ctaUrl: safeCtaUrl.default("/products"),
+  placement: z.enum(["HERO", "MID_PAGE"]).default("HERO"),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10000).default(0),
 }).strict();

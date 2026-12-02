@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Package, RefreshCw } from "lucide-react";
-
+import { Search, Package, RefreshCw, Flame, Tag, X, Save } from "lucide-react";
+import { showErrorToast, showSuccess } from "@/lib/sweetalert";
 
 type Product = {
   _id: string;
@@ -12,8 +12,10 @@ type Product = {
   categoryId: string;
   brandId?: string | null;
   basePriceMinor: number;
+  comparePriceMinor?: number | null;
   currency: string;
   status: "DRAFT" | "PUBLISHED";
+  isFlashSale?: boolean;
   createdAt?: string;
 };
 
@@ -54,6 +56,14 @@ function formatPrice(amountMinor: number) {
   return currencyFormatter.format(amountMinor / 100);
 }
 
+function toMinorUnits(value: string): number | null {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  const minor = Math.round(amount * 100);
+  return Number.isSafeInteger(minor) && minor <= 2_147_483_647 ? minor : null;
+}
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -61,6 +71,17 @@ export default function AdminProductsPage() {
   const [inventory, setInventory] = useState<InventoryRecord[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [flashSaleFilter, setFlashSaleFilter] = useState<"ALL" | "FLASH_SALE">("ALL");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [bulkSaving, setBulkSaving] = useState(false);
+
+  const [pricingProduct, setPricingProduct] = useState<Product | null>(null);
+  const [salePriceInput, setSalePriceInput] = useState("");
+  const [comparePriceInput, setComparePriceInput] = useState("");
+  const [flashActiveInput, setFlashActiveInput] = useState(false);
+  const [savingPricing, setSavingPricing] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -87,9 +108,7 @@ export default function AdminProductsPage() {
         (await productsResponse.json().catch(() => null)) as ApiResponse<Product[]> | null;
 
       if (!productsResponse.ok || !productsResult?.success) {
-        throw new Error(
-          "Unable to load products."
-        );
+        throw new Error("Unable to load products.");
       }
 
       setProducts(Array.isArray(productsResult.data) ? productsResult.data : []);
@@ -98,7 +117,7 @@ export default function AdminProductsPage() {
         const result =
           (await categoriesResponse.json().catch(() => null)) as ApiResponse<Category[]> | null;
         setCategories(
-          result?.success && Array.isArray(result.data) ? result.data : []
+          result?.success && Array.isArray(result.data) ? result.data : [],
         );
       } else {
         setCategories([]);
@@ -108,7 +127,7 @@ export default function AdminProductsPage() {
         const result =
           (await brandsResponse.json().catch(() => null)) as ApiResponse<Brand[]> | null;
         setBrands(
-          result?.success && Array.isArray(result.data) ? result.data : []
+          result?.success && Array.isArray(result.data) ? result.data : [],
         );
       } else {
         setBrands([]);
@@ -118,7 +137,7 @@ export default function AdminProductsPage() {
         const result =
           (await inventoryResponse.json().catch(() => null)) as ApiResponse<InventoryRecord[]> | null;
         setInventory(
-          result?.success && Array.isArray(result.data) ? result.data : []
+          result?.success && Array.isArray(result.data) ? result.data : [],
         );
       } else {
         setInventory([]);
@@ -138,12 +157,12 @@ export default function AdminProductsPage() {
 
   const categoryNames = useMemo(
     () => new Map(categories.map((category) => [category._id, category.name])),
-    [categories]
+    [categories],
   );
 
   const brandNames = useMemo(
     () => new Map(brands.map((brand) => [brand._id, brand.name])),
-    [brands]
+    [brands],
   );
 
   const stockByProduct = useMemo(() => {
@@ -178,39 +197,232 @@ export default function AdminProductsPage() {
       const matchesStatus =
         statusFilter === "ALL" || product.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesFlashSale =
+        flashSaleFilter === "ALL" || Boolean(product.isFlashSale);
+
+      return matchesSearch && matchesStatus && matchesFlashSale;
     });
-  }, [products, search, statusFilter]);
+  }, [products, search, statusFilter, flashSaleFilter]);
 
   const publishedCount = products.filter(
-    (product) => product.status === "PUBLISHED"
+    (product) => product.status === "PUBLISHED",
   ).length;
 
-  const draftCount = products.filter(
-    (product) => product.status === "DRAFT"
+  const flashSaleCount = products.filter(
+    (product) => Boolean(product.isFlashSale),
   ).length;
 
   const lowStockCount = products.filter(
-    (product) => stockByProduct.get(product._id)?.isLowStock
+    (product) => stockByProduct.get(product._id)?.isLowStock,
   ).length;
 
+  const allVisibleSelected =
+    filteredProducts.length > 0 &&
+    filteredProducts.every((product) => selectedIds.includes(product._id));
+
+  function toggleSelectAll() {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(filteredProducts.map((p) => p._id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      const next = new Set(selectedIds);
+      for (const product of filteredProducts) {
+        next.add(product._id);
+      }
+      setSelectedIds(Array.from(next));
+    }
+  }
+
+  function toggleRowSelection(productId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId],
+    );
+  }
+
+  async function handleToggleFlashSale(product: Product) {
+    const nextValue = !Boolean(product.isFlashSale);
+    setTogglingId(product._id);
+
+    try {
+      const response = await fetch(
+        `/api/admin/products/${encodeURIComponent(product._id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isFlashSale: nextValue }),
+        },
+      );
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Failed to update Flash Sale state.");
+      }
+
+      setProducts((prev) =>
+        prev.map((item) =>
+          item._id === product._id ? { ...item, isFlashSale: nextValue } : item,
+        ),
+      );
+      await showSuccess({
+        title: nextValue ? "Added to Flash Sale" : "Removed from Flash Sale",
+        text: `${product.name} updated.`,
+      });
+    } catch (err) {
+      await showErrorToast({
+        title: "Flash Sale update failed",
+        text: err instanceof Error ? err.message : "Please try again.",
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function handleBulkFlashSale(isFlashSale: boolean) {
+    if (selectedIds.length === 0) return;
+    setBulkSaving(true);
+
+    try {
+      const response = await fetch("/api/admin/products/flash-sale", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productIds: selectedIds, isFlashSale }),
+      });
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Bulk Flash Sale update failed.");
+      }
+
+      const selectedSet = new Set(selectedIds);
+      setProducts((prev) =>
+        prev.map((item) =>
+          selectedSet.has(item._id) ? { ...item, isFlashSale } : item,
+        ),
+      );
+      setSelectedIds([]);
+      await showSuccess({
+        title: "Flash Sale updated",
+        text: result.message || "Selected products updated.",
+      });
+    } catch (err) {
+      await showErrorToast({
+        title: "Bulk update failed",
+        text: err instanceof Error ? err.message : "Please try again.",
+      });
+    } finally {
+      setBulkSaving(false);
+    }
+  }
+
+  function openPricingModal(product: Product) {
+    setPricingProduct(product);
+    setSalePriceInput((product.basePriceMinor / 100).toFixed(2));
+    setComparePriceInput(
+      product.comparePriceMinor != null
+        ? (product.comparePriceMinor / 100).toFixed(2)
+        : "",
+    );
+    setFlashActiveInput(Boolean(product.isFlashSale));
+  }
+
+  async function handleSavePricing(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pricingProduct) return;
+
+    const basePriceMinor = toMinorUnits(salePriceInput);
+    if (basePriceMinor === null) {
+      await showErrorToast({
+        title: "Invalid sale price",
+        text: "Enter a valid BDT price (e.g. 990 or 990.00).",
+      });
+      return;
+    }
+
+    const comparePriceMinor = comparePriceInput.trim()
+      ? toMinorUnits(comparePriceInput)
+      : null;
+
+    if (comparePriceInput.trim() && comparePriceMinor === null) {
+      await showErrorToast({
+        title: "Invalid original price",
+        text: "Enter a valid BDT compare price.",
+      });
+      return;
+    }
+
+    if (comparePriceMinor !== null && comparePriceMinor <= basePriceMinor) {
+      await showErrorToast({
+        title: "Invalid discount pricing",
+        text: "Original (compare) price must be greater than the sale price.",
+      });
+      return;
+    }
+
+    setSavingPricing(true);
+    try {
+      const response = await fetch(
+        `/api/admin/products/${encodeURIComponent(pricingProduct._id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            basePriceMinor,
+            comparePriceMinor,
+            isFlashSale: flashActiveInput,
+          }),
+        },
+      );
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Could not update pricing.");
+      }
+
+      setProducts((prev) =>
+        prev.map((item) =>
+          item._id === pricingProduct._id
+            ? {
+                ...item,
+                basePriceMinor,
+                comparePriceMinor,
+                isFlashSale: flashActiveInput,
+              }
+            : item,
+        ),
+      );
+      setPricingProduct(null);
+      await showSuccess({
+        title: "Pricing & Flash Sale saved",
+        text: `${pricingProduct.name} updated.`,
+      });
+    } catch (err) {
+      await showErrorToast({
+        title: "Save failed",
+        text: err instanceof Error ? err.message : "Please try again.",
+      });
+    } finally {
+      setSavingPricing(false);
+    }
+  }
+
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto w-full max-w-7xl space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">Store Management</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Products
+          <p className="text-xs font-medium text-muted-foreground">Store Management</p>
+          <h1 className="mt-0.5 text-xl font-bold tracking-tight">
+            Products &amp; Flash Sale
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            View and monitor your store products.
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Manage catalog products, toggle Flash Sale items, and update discount pricing.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/products/new"
-            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
             Add Product
           </Link>
@@ -218,61 +430,91 @@ export default function AdminProductsPage() {
             type="button"
             onClick={() => void loadProducts(true)}
             disabled={loading || refreshing}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50"
           >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "animate-spin" : ""}
-            />
+            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Products loaded</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">
-            {loading ? "â€”" : products.length}
+        <div className="glass-card rounded-xl p-3.5">
+          <p className="text-xs text-muted-foreground">Products loaded</p>
+          <p className="mt-1.5 text-xl font-bold tabular-nums">
+            {loading ? "—" : products.length}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Published</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">
-            {loading ? "â€”" : publishedCount}
+        <div className="glass-card rounded-xl p-3.5">
+          <p className="text-xs text-muted-foreground">Published</p>
+          <p className="mt-1.5 text-xl font-bold tabular-nums">
+            {loading ? "—" : publishedCount}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Drafts</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">
-            {loading ? "â€”" : draftCount}
+        <div className="glass-card rounded-xl p-3.5">
+          <p className="text-xs text-secondary">Active Flash Sale</p>
+          <p className="mt-1.5 text-xl font-bold tabular-nums text-secondary">
+            {loading ? "—" : flashSaleCount}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Low stock products</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">
-            {loading ? "â€”" : lowStockCount}
+        <div className="glass-card rounded-xl p-3.5">
+          <p className="text-xs text-muted-foreground">Low stock products</p>
+          <p className="mt-1.5 text-xl font-bold tabular-nums">
+            {loading ? "—" : lowStockCount}
           </p>
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      {selectedIds.length > 0 && (
+        <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-secondary/35 bg-secondary/10 px-4 py-2.5 text-xs">
+          <span className="font-semibold text-foreground">
+            {selectedIds.length} product{selectedIds.length === 1 ? "" : "s"} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkSaving}
+              onClick={() => void handleBulkFlashSale(true)}
+              className="inline-flex items-center gap-1 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              <Flame size={13} />
+              Add to Flash Sale
+            </button>
+            <button
+              type="button"
+              disabled={bulkSaving}
+              onClick={() => void handleBulkFlashSale(false)}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 font-medium text-foreground transition hover:bg-muted disabled:opacity-50"
+            >
+              Remove from Flash Sale
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="rounded-lg px-2 py-1 text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      <section className="glass-card overflow-hidden rounded-2xl">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-semibold">All products</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Showing the latest 100 products.
+            <h2 className="text-sm font-semibold">All products</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Check products to bulk-assign Flash Sale, or toggle &amp; edit pricing inline.
             </p>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Link href="/admin/products/new" className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">Add Product</Link>
             <div className="relative">
               <Search
-                size={17}
+                size={15}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
@@ -281,7 +523,7 @@ export default function AdminProductsPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search products..."
                 aria-label="Search products"
-                className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary sm:w-64"
+                className="h-9 w-full rounded-xl border border-border bg-background pl-8 pr-3 text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-primary sm:w-56"
               />
             </div>
 
@@ -289,11 +531,23 @@ export default function AdminProductsPage() {
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
               aria-label="Filter by product status"
-              className="h-10 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+              className="h-9 rounded-xl border border-border bg-background px-3 text-xs outline-none focus:border-primary"
             >
               <option value="ALL">All statuses</option>
               <option value="PUBLISHED">Published</option>
               <option value="DRAFT">Draft</option>
+            </select>
+
+            <select
+              value={flashSaleFilter}
+              onChange={(event) =>
+                setFlashSaleFilter(event.target.value as "ALL" | "FLASH_SALE")
+              }
+              aria-label="Filter by Flash Sale"
+              className="h-9 rounded-xl border border-border bg-background px-3 text-xs outline-none focus:border-secondary"
+            >
+              <option value="ALL">All items</option>
+              <option value="FLASH_SALE">Flash Sale only</option>
             </select>
           </div>
         </div>
@@ -301,7 +555,7 @@ export default function AdminProductsPage() {
         {error && (
           <div
             role="alert"
-            className="m-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600"
+            className="m-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-xs text-red-500"
           >
             <p>{error}</p>
             <button
@@ -316,30 +570,31 @@ export default function AdminProductsPage() {
 
         {loading ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center">
-            <RefreshCw size={24} className="animate-spin text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Loading products...</p>
+            <RefreshCw size={22} className="animate-spin text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">Loading products...</p>
           </div>
         ) : !error && filteredProducts.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center p-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-              <Package size={26} className="text-muted-foreground" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted">
+              <Package size={22} className="text-muted-foreground" />
             </div>
-            <h3 className="mt-4 font-semibold">
+            <h3 className="mt-3 text-sm font-semibold">
               {products.length === 0 ? "No products yet" : "No matching products"}
             </h3>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
               {products.length === 0
                 ? "Products will appear here when they are added to your store."
-                : "Try a different search term or change the status filter."}
+                : "Try a different search term or change your filters."}
             </p>
-            {(search || statusFilter !== "ALL") && (
+            {(search || statusFilter !== "ALL" || flashSaleFilter !== "ALL") && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch("");
                   setStatusFilter("ALL");
+                  setFlashSaleFilter("ALL");
                 }}
-                className="mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
+                className="mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
               >
                 Clear filters
               </button>
@@ -348,78 +603,140 @@ export default function AdminProductsPage() {
         ) : !error ? (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <table className="w-full min-w-[840px] text-left text-xs">
+                <thead className="bg-muted/50 text-[11px] text-muted-foreground">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">Product</th>
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAll}
+                        aria-label="Select all visible products"
+                        className="h-4 w-4 rounded accent-secondary"
+                      />
+                    </th>
+                    <th className="px-4 py-3 font-semibold">Product</th>
                     <th className="px-4 py-3 font-semibold">Category / Brand</th>
-                    <th className="px-4 py-3 font-semibold">Price</th>
-                    <th className="px-4 py-3 font-semibold">Available stock</th>
+                    <th className="px-4 py-3 font-semibold">Price / Sale</th>
+                    <th className="px-4 py-3 font-semibold">Stock</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Flash Sale</th>
                     <th className="px-4 py-3 font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredProducts.map((product) => {
                     const stock = stockByProduct.get(product._id);
+                    const isChecked = selectedIds.includes(product._id);
+                    const isFlash = Boolean(product.isFlashSale);
+                    const hasDiscount =
+                      product.comparePriceMinor != null &&
+                      product.comparePriceMinor > product.basePriceMinor;
 
                     return (
                       <tr key={product._id} className="transition-colors hover:bg-muted/30">
-                        <td className="px-5 py-4">
-                          <p className="max-w-xs truncate font-semibold">
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleRowSelection(product._id)}
+                            aria-label={`Select ${product.name}`}
+                            className="h-4 w-4 rounded accent-secondary"
+                          />
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <p className="max-w-xs truncate font-semibold text-foreground">
                             {product.name}
                           </p>
-                          <p className="mt-1 max-w-xs truncate text-xs text-muted-foreground">
+                          <p className="mt-0.5 max-w-xs truncate text-[11px] text-muted-foreground">
                             {product.slug}
                           </p>
                         </td>
 
-                        <td className="px-4 py-4">
-                          <p>{categoryNames.get(product.categoryId) ?? "â€”"}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
+                        <td className="px-4 py-3">
+                          <p>{categoryNames.get(product.categoryId) ?? "—"}</p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
                             {product.brandId
-                              ? brandNames.get(product.brandId) ?? "â€”"
+                              ? brandNames.get(product.brandId) ?? "—"
                               : "No brand"}
                           </p>
                         </td>
 
-                        <td className="px-4 py-4 font-medium tabular-nums">
-                          {formatPrice(product.basePriceMinor)}
+                        <td className="px-4 py-3 tabular-nums">
+                          <div className="font-semibold text-foreground">
+                            {formatPrice(product.basePriceMinor)}
+                          </div>
+                          {hasDiscount && (
+                            <div className="text-[11px] text-muted-foreground line-through">
+                              {formatPrice(product.comparePriceMinor!)}
+                            </div>
+                          )}
                         </td>
 
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-3">
                           {stock ? (
                             <div>
                               <p className="font-medium tabular-nums">
                                 {stock.availableQty}
                               </p>
                               {stock.isLowStock && (
-                                <span className="mt-1 inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-600">
+                                <span className="mt-0.5 inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-500">
                                   Low stock
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">â€”</span>
+                            <span className="text-muted-foreground">—</span>
                           )}
                         </td>
 
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-3">
                           <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               product.status === "PUBLISHED"
-                                ? "bg-primary/10 text-primary"
+                                ? "bg-primary/15 text-primary"
                                 : "bg-muted text-muted-foreground"
                             }`}
                           >
                             {product.status === "PUBLISHED" ? "Published" : "Draft"}
                           </span>
                         </td>
-                      <td className="px-4 py-4">
-                        <Link href={`/admin/products/${encodeURIComponent(product._id)}/edit`} className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-muted">
-                          Edit
-                        </Link>
-                      </td>
+
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            disabled={togglingId === product._id}
+                            onClick={() => void handleToggleFlashSale(product)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                              isFlash
+                                ? "border border-secondary/40 bg-secondary/20 text-secondary"
+                                : "border border-border bg-background text-muted-foreground hover:border-secondary/40 hover:text-secondary"
+                            }`}
+                          >
+                            <Flame size={12} />
+                            {isFlash ? "Active" : "Off"}
+                          </button>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openPricingModal(product)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-secondary/35 bg-secondary/10 px-2.5 py-1.5 text-[11px] font-semibold text-secondary transition hover:bg-secondary/20"
+                            >
+                              <Tag size={11} />
+                              Sale Price
+                            </button>
+                            <Link
+                              href={`/admin/products/${encodeURIComponent(product._id)}/edit`}
+                              className="inline-flex items-center rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-muted"
+                            >
+                              Edit
+                            </Link>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -433,11 +750,90 @@ export default function AdminProductsPage() {
           </>
         ) : null}
       </section>
+
+      {pricingProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="glass-card w-full max-w-md rounded-2xl p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+                  Flash Sale &amp; Discount Pricing
+                </p>
+                <h3 className="mt-0.5 text-sm font-bold text-foreground">
+                  {pricingProduct.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPricingProduct(null)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePricing} className="mt-4 space-y-3 text-xs">
+              <label className="block">
+                <span className="font-medium text-foreground">Sale Price (BDT)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={salePriceInput}
+                  onChange={(e) => setSalePriceInput(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 text-xs outline-none focus:border-primary"
+                />
+              </label>
+
+              <label className="block">
+                <span className="font-medium text-foreground">
+                  Original / Compare Price (BDT, optional)
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Leave blank for no strikethrough"
+                  value={comparePriceInput}
+                  onChange={(e) => setComparePriceInput(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 text-xs outline-none focus:border-primary"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-secondary/30 bg-secondary/10 px-3 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={flashActiveInput}
+                  onChange={(e) => setFlashActiveInput(e.target.checked)}
+                  className="h-4 w-4 accent-secondary"
+                />
+                <span className="font-semibold text-secondary">
+                  Include in active Flash Sale
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPricingProduct(null)}
+                  className="rounded-xl border border-border px-3.5 py-2 font-medium hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPricing}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-semibold text-white transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-50"
+                >
+                  <Save size={13} />
+                  {savingPricing ? "Saving..." : "Save Pricing"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-
-
-
-

@@ -15,6 +15,7 @@ export type HomepageBanner = {
   imageAlt: string;
   ctaLabel: string;
   ctaUrl: string;
+  placement?: "HERO" | "MID_PAGE";
   isActive: boolean;
   sortOrder: number;
   createdAt: Date;

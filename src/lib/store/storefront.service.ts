@@ -8,7 +8,9 @@ type StoreCategory = Document & {
     _id: ObjectId;
     name: string;
     slug: string;
+    description?: string | null;
     imageUrl?: string | null;
+    bannerUrl?: string | null;
     isActive: boolean;
     sortOrder: number;
 };
@@ -95,7 +97,9 @@ export async function getStorefrontCategories() {
                     _id: 1,
                     name: 1,
                     slug: 1,
+                    description: 1,
                     imageUrl: 1,
+                    bannerUrl: 1,
                     sortOrder: 1,
                 },
             },
@@ -135,7 +139,9 @@ export async function getStorefrontCategories() {
                     id: category._id.toString(),
                     name: category.name,
                     slug: category.slug,
+                    description: category.description ?? null,
                     imageUrl: category.imageUrl ?? null,
+                    bannerUrl: category.bannerUrl ?? null,
                     products: [],
                 };
             }
@@ -309,7 +315,9 @@ export async function getStorefrontCategories() {
                 id: category._id.toString(),
                 name: category.name,
                 slug: category.slug,
+                description: category.description ?? null,
                 imageUrl: category.imageUrl ?? null,
+                bannerUrl: category.bannerUrl ?? null,
                 products: displayedProducts.slice(
                     0,
                     PRODUCTS_PER_CATEGORY,
@@ -351,6 +359,7 @@ export async function getStoreCategoryProducts(
                 name: 1,
                 slug: 1,
                 imageUrl: 1,
+                bannerUrl: 1,
             },
         },
     );
@@ -548,6 +557,7 @@ export async function getStoreCategoryProducts(
             name: category.name,
             slug: category.slug,
             imageUrl: category.imageUrl ?? null,
+            bannerUrl: typeof category.bannerUrl === "string" ? category.bannerUrl : null,
         },
         products: displayedProducts,
         pagination: {

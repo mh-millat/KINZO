@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, ShoppingBag, Package } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
-import { addGuestCartItem } from "@/lib/cart/guest-cart.client";
-import { showErrorToast, showSuccess } from "@/lib/sweetalert";
+import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 
 export type CompactProductCardData = {
   id: string;
@@ -34,11 +32,12 @@ export default function CompactProductCard({
   product: CompactProductCardData;
 }) {
   const router = useRouter();
-  const [wishlisted, setWishlisted] = useState(false);
-  const [busyAction, setBusyAction] = useState<"cart" | "wishlist" | null>(null);
+  const { wishlistIds, optimisticAddToCart, optimisticToggleWishlist } =
+    useStorefrontState();
 
   if (product.priceMinor === null) return null;
 
+  const wishlisted = wishlistIds.has(product.id);
   const discountPercent =
     product.comparePriceMinor !== null && product.comparePriceMinor > product.priceMinor
       ? Math.round(
@@ -46,7 +45,7 @@ export default function CompactProductCard({
         )
       : 0;
 
-  async function handleQuickAdd(e: React.MouseEvent) {
+  function handleQuickAdd(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -55,91 +54,50 @@ export default function CompactProductCard({
       return;
     }
 
-    if (!product.inStock || busyAction) return;
+    if (!product.inStock) return;
 
-    setBusyAction("cart");
-    try {
-      const response = await fetch("/api/cart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ productId: product.id, quantity: 1 }),
-      });
-
-      if (response.status === 401) {
-        const nextGuestItems = addGuestCartItem({
-          productId: product.id,
-          quantity: 1,
-          unitPriceMinor: product.priceMinor!,
-          productNameSnapshot: product.name,
-          imageSnapshot: product.imageUrl,
-          availableQty: 10,
-        });
-        const guestCount = nextGuestItems.reduce((sum, item) => sum + item.quantity, 0);
-        window.dispatchEvent(
-          new CustomEvent("kinzo:cart-updated", { detail: { count: guestCount } }),
-        );
-        await showSuccess({
-          title: "Added to cart",
-          text: "Saved to your guest cart.",
-        });
-        return;
-      }
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok || !data?.success) {
-        throw new Error("Failed to add");
-      }
-
-      window.dispatchEvent(
-        new CustomEvent("kinzo:cart-updated", {
-          detail: { count: data?.cart?.totalItems },
-        }),
-      );
-      await showSuccess({ title: "Added to cart" });
-    } catch {
-      await showErrorToast({ title: "Could not add to cart" });
-    } finally {
-      setBusyAction(null);
-    }
+    void optimisticAddToCart({
+      productId: product.id,
+      quantity: 1,
+      unitPriceMinor: product.priceMinor!,
+      productNameSnapshot: product.name,
+      imageSnapshot: product.imageUrl,
+      availableQty: 10,
+    });
   }
 
-  async function handleWishlist(e: React.MouseEvent) {
+  function handleWishlist(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (busyAction) return;
+    void optimisticToggleWishlist(product.id);
+  }
 
-    setBusyAction("wishlist");
-    try {
-      const response = await fetch("/api/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ productId: product.id }),
-      });
+  function handleBuyNow(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
 
-      if (response.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(`/products/${product.slug}`)}`);
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error("Failed to save");
-      }
-
-      setWishlisted(true);
-    } catch {
-      await showErrorToast({ title: "Could not save to wishlist" });
-    } finally {
-      setBusyAction(null);
+    if (product.hasVariants) {
+      router.push(`/products/${encodeURIComponent(product.slug)}`);
+      return;
     }
+
+    if (!product.inStock) return;
+
+    void optimisticAddToCart({
+      productId: product.id,
+      quantity: 1,
+      unitPriceMinor: product.priceMinor!,
+      productNameSnapshot: product.name,
+      imageSnapshot: product.imageUrl,
+      availableQty: 10,
+    });
+    router.push("/checkout");
   }
 
   return (
     <MotionConfig reducedMotion="user">
       <motion.article
-        whileHover={{ y: -3 }}
+        whileHover={{ y: -2 }}
         whileTap={{ scale: 0.98 }}
         transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         className="glass-card group relative flex flex-col overflow-hidden rounded-2xl"
@@ -163,7 +121,7 @@ export default function CompactProductCard({
             )}
 
             {discountPercent > 0 && (
-              <span className="absolute left-2 top-2 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+              <span className="absolute left-2 top-2 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground shadow-sm">
                 -{discountPercent}%
               </span>
             )}
@@ -177,13 +135,12 @@ export default function CompactProductCard({
             <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
               <button
                 type="button"
-                aria-label="Save to wishlist"
+                aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
                 onClick={handleWishlist}
-                disabled={busyAction !== null}
-                className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition active:scale-90 ${
                   wishlisted
-                    ? "bg-secondary text-white"
-                    : "bg-background/75 text-foreground hover:bg-secondary hover:text-white"
+                    ? "bg-secondary text-secondary-foreground"
+                    : "bg-background/75 text-foreground hover:bg-secondary hover:text-secondary-foreground"
                 }`}
               >
                 <Heart size={13} className={wishlisted ? "fill-current" : ""} />
@@ -192,8 +149,8 @@ export default function CompactProductCard({
                 type="button"
                 aria-label={product.hasVariants ? "Select option" : "Quick add to cart"}
                 onClick={handleQuickAdd}
-                disabled={!product.inStock || busyAction !== null}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:opacity-90 disabled:opacity-40"
+                disabled={!product.inStock}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:opacity-90 active:scale-90 disabled:opacity-40"
               >
                 <ShoppingBag size={13} />
               </button>
@@ -215,6 +172,25 @@ export default function CompactProductCard({
                     {formatPrice(product.comparePriceMinor)}
                   </span>
                 )}
+            </div>
+
+            <div className="mt-2 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleQuickAdd}
+                disabled={!product.inStock}
+                className="flex-1 rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-40"
+              >
+                {product.hasVariants ? "Select Size" : "Add to Cart"}
+              </button>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={!product.inStock}
+                className="flex-1 rounded-lg bg-secondary/15 px-2 py-1 text-[10px] font-semibold text-secondary transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-40"
+              >
+                Buy Now
+              </button>
             </div>
           </div>
         </Link>

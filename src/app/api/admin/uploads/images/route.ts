@@ -8,6 +8,7 @@ import {
   ProductImageUploadError,
   uploadProductImage,
   deleteUploadedProductImage,
+  type UploadFolderKey,
 } from "@/lib/upload/cloudinary.service";
 
 export const runtime = "nodejs";
@@ -115,6 +116,11 @@ export async function POST(request: NextRequest) {
 
     const formData = await readBoundedFormData(request, MAX_UPLOAD_REQUEST_BYTES);
     const file = formData.get("file");
+    const rawFolder = formData.get("folder");
+    const folder: UploadFolderKey =
+      rawFolder === "banners" || rawFolder === "categories"
+        ? rawFolder
+        : "products";
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -123,7 +129,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await uploadProductImage(file, auth.user.id);
+    const result = await uploadProductImage(file, auth.user.id, folder);
 
     return NextResponse.json(
       {

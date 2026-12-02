@@ -3,6 +3,10 @@ import "server-only";
 import { ObjectId, type Document } from "mongodb";
 import { getCollection, runMongoTransaction } from "@/lib/database";
 import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
+import {
+    invalidateStorefrontCache,
+    STOREFRONT_CACHE_KEYS,
+} from "@/lib/cache/storefront-cache.service";
 import type { NextRequest } from "next/server";
 import type {
     CreateCategoryInput,
@@ -15,6 +19,9 @@ type CategoryDocument = Document & {
     slug: string;
     description?: string | null;
     imageUrl?: string | null;
+    imagePublicId?: string | null;
+    bannerUrl?: string | null;
+    bannerPublicId?: string | null;
     parentId?: ObjectId | null;
     isActive: boolean;
     sortOrder: number;
@@ -64,6 +71,9 @@ export async function createCategory(
         slug: input.slug,
         description: input.description ?? null,
         imageUrl: input.imageUrl ?? null,
+        imagePublicId: input.imagePublicId ?? null,
+        bannerUrl: input.bannerUrl ?? null,
+        bannerPublicId: input.bannerPublicId ?? null,
         parentId: input.parentId ? new ObjectId(input.parentId) : null,
         isActive: input.isActive,
         sortOrder: input.sortOrder,
@@ -109,6 +119,23 @@ export async function createCategory(
         throw error;
     }
 
+    await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.CATEGORIES);
+
+    return serializeCategory(category);
+}
+
+export async function getCategoryById(categoryId: string) {
+    if (!ObjectId.isValid(categoryId)) {
+        throw new CategoryError("Invalid category ID");
+    }
+
+    const categories = await getCollection<CategoryDocument>("categories");
+    const category = await categories.findOne({ _id: new ObjectId(categoryId) });
+
+    if (!category) {
+        throw new CategoryError("Category not found", 404);
+    }
+
     return serializeCategory(category);
 }
 
@@ -144,6 +171,9 @@ export async function updateCategory(
     if (input.slug !== undefined) updateData.slug = input.slug;
     if (input.description !== undefined) updateData.description = input.description;
     if (input.imageUrl !== undefined) updateData.imageUrl = input.imageUrl;
+    if (input.imagePublicId !== undefined) updateData.imagePublicId = input.imagePublicId;
+    if (input.bannerUrl !== undefined) updateData.bannerUrl = input.bannerUrl;
+    if (input.bannerPublicId !== undefined) updateData.bannerPublicId = input.bannerPublicId;
     if (input.isActive !== undefined) updateData.isActive = input.isActive;
     if (input.sortOrder !== undefined) updateData.sortOrder = input.sortOrder;
     if (input.sizeType !== undefined) updateData.sizeType = input.sizeType;
@@ -253,7 +283,8 @@ export async function updateCategory(
                 session,
             });
 
-            return serializeCategory(updated);
+            const updatedDoc = serializeCategory(updated);
+            return updatedDoc;
         });
     } catch (error) {
         if (error instanceof CategoryError) throw error;

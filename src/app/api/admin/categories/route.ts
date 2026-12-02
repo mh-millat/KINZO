@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import {
     getAuthenticatedUser,
@@ -11,6 +11,10 @@ import {
     CategoryError,
 } from "@/lib/category/category.service";
 import { createCategorySchema } from "@/lib/category/category-validation.schema";
+import {
+    ProductImageUploadError,
+    verifyUploadedProductImage,
+} from "@/lib/upload/cloudinary.service";
 
 export const runtime = "nodejs";
 
@@ -22,10 +26,11 @@ function noStoreJson(body: unknown, status = 200) {
 }
 
 function noStoreError(error: unknown) {
-    const response = apiErrorResponse(
-        error,
-        error instanceof CategoryError ? error : undefined,
-    );
+    const knownError =
+        error instanceof CategoryError || error instanceof ProductImageUploadError
+            ? error
+            : undefined;
+    const response = apiErrorResponse(error, knownError);
     response.headers.set("Cache-Control", "no-store, max-age=0");
     return response;
 }
@@ -100,6 +105,22 @@ export async function POST(request: NextRequest) {
                     errors: validation.error.flatten(),
                 },
                 400,
+            );
+        }
+
+        if (validation.data.imagePublicId && validation.data.imageUrl) {
+            await verifyUploadedProductImage(
+                validation.data.imagePublicId,
+                validation.data.imageUrl,
+                auth.user.id,
+            );
+        }
+
+        if (validation.data.bannerPublicId && validation.data.bannerUrl) {
+            await verifyUploadedProductImage(
+                validation.data.bannerPublicId,
+                validation.data.bannerUrl,
+                auth.user.id,
             );
         }
 
