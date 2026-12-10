@@ -8,7 +8,7 @@ import { getSslCommerzConfig } from "./sslcommerz.config";
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     totalMinor: number;
     currency: string;
@@ -33,7 +33,7 @@ type UserDocument = Document & {
 type PaymentDocument = Document & {
     _id: ObjectId;
     orderId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     provider: string;
     paymentMethod: string;
     amountMinor: number;
@@ -60,11 +60,11 @@ export class SslCommerzError extends Error {
 
 export async function createSslCommerzSession(
     orderId: string,
-    userId: string
+    userId: string | null
 ) {
     if (
         !ObjectId.isValid(orderId) ||
-        !ObjectId.isValid(userId)
+        (userId !== null && !ObjectId.isValid(userId))
     ) {
         throw new SslCommerzError(
             "Invalid order information",
@@ -73,7 +73,7 @@ export async function createSslCommerzSession(
     }
 
     const orderObjectId = new ObjectId(orderId);
-    const userObjectId = new ObjectId(userId);
+    const userObjectId = userId ? new ObjectId(userId) : null;
 
     const orders =
         await getCollection<OrderDocument>("orders");
@@ -138,16 +138,17 @@ export async function createSslCommerzSession(
         );
     }
 
-    const user = await users.findOne({
-        _id: userObjectId,
-    });
+    const user = userObjectId
+        ? await users.findOne({
+            _id: userObjectId,
+        })
+        : null;
 
-    if (!user?.email) {
-        throw new SslCommerzError(
-            "Customer email is required for online payment",
-            400
-        );
-    }
+    const customerEmail =
+        user?.email ??
+        (typeof order.guestEmail === "string" && order.guestEmail.trim()
+            ? order.guestEmail.trim()
+            : "guest@kinzo.local");
 
     const address = order.shippingAddressSnapshot;
     const config = getSslCommerzConfig();
@@ -178,7 +179,7 @@ export async function createSslCommerzSession(
         ipn_url: `${appUrl}/api/payments/sslcommerz/ipn`,
 
         cus_name: address.fullName.slice(0, 50),
-        cus_email: user.email.slice(0, 50),
+        cus_email: customerEmail.slice(0, 50),
         cus_add1: address.addressLine1.slice(0, 50),
         cus_add2: (address.addressLine2 || address.area).slice(0, 50),
         cus_city: address.city.slice(0, 50),
@@ -193,7 +194,7 @@ export async function createSslCommerzSession(
         product_profile: "physical-goods",
 
         value_a: order._id.toString(),
-        value_b: userObjectId.toString(),
+        value_b: userObjectId ? userObjectId.toString() : "guest",
     });
 
     let response: Response;

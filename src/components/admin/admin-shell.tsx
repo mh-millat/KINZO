@@ -11,6 +11,8 @@ import {
   Tag,
   AlertTriangle,
   ShoppingBag,
+  Clock3,
+  CheckCircle2,
   Users,
   Ticket,
   Truck,
@@ -34,11 +36,21 @@ type AdminRole = "ADMIN" | "OWNER";
 
 type NavigationItem = {
   label: string;
-  href?: string;
+  href: string;
   icon: LucideIcon;
+  ownerOnly?: boolean;
+  exact?: boolean;
 };
 
 const navigationSections: { label: string; items: NavigationItem[] }[] = [
+  {
+    label: "Order Management",
+    items: [
+      { label: "New / Unconfirmed", href: "/admin/orders/unconfirmed", icon: Clock3 },
+      { label: "Confirmed Orders", href: "/admin/orders/confirmed", icon: CheckCircle2 },
+      { label: "All Orders", href: "/admin/orders", icon: ShoppingBag, exact: true },
+    ],
+  },
   {
     label: "Catalog",
     items: [
@@ -48,28 +60,32 @@ const navigationSections: { label: string; items: NavigationItem[] }[] = [
     ],
   },
   {
-    label: "Operations",
+    label: "Inventory",
     items: [
-      { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-      { label: "Inventory", href: "/admin/inventory", icon: Boxes },
-      { label: "Low Stock", href: "/admin/inventory/low-stock", icon: AlertTriangle },
-      { label: "Customers", href: "/admin/customers", icon: Users },
+      { label: "Stock Overview", href: "/admin/inventory", icon: Boxes, exact: true },
+      { label: "Low Stock Alerts", href: "/admin/inventory/low-stock", icon: AlertTriangle },
     ],
   },
   {
-    label: "Marketing",
+    label: "Users & Access",
+    items: [
+      { label: "Manage Users", href: "/admin/customers", icon: Users },
+      { label: "Admin Management", href: "/admin/admins", icon: UserCog, ownerOnly: true },
+    ],
+  },
+  {
+    label: "Marketing & Storefront",
     items: [
       { label: "Coupons & Offers", href: "/admin/coupons", icon: Ticket },
       { label: "Homepage & Banners", href: "/admin/homepage", icon: PanelsTopLeft },
     ],
   },
   {
-    label: "Logistics",
-    items: [{ label: "Delivery Settings", href: "/admin/delivery", icon: Truck }],
-  },
-  {
-    label: "Analytics",
-    items: [{ label: "Sales Reports", href: "/admin/reports", icon: BarChart3 }],
+    label: "Logistics & Analytics",
+    items: [
+      { label: "Delivery Settings", href: "/admin/delivery", icon: Truck },
+      { label: "Sales Reports", href: "/admin/reports", icon: BarChart3 },
+    ],
   },
 ];
 
@@ -145,7 +161,7 @@ export default function AdminShell({
   function renderNavigation() {
     return (
       <>
-        <div className="mb-5 flex items-center gap-3 px-1.5">
+        {/* <div className="mb-5 flex items-center gap-3 px-1.5">
           {expanded ? <KinzoLogo /> : <KinzoLogo compact />}
           <div
             className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ${
@@ -154,9 +170,31 @@ export default function AdminShell({
           >
             <p className="text-[11px] text-muted-foreground">Management Panel</p>
           </div>
+        </div> */}
+
+        <div className="mb-5 flex min-w-0 items-center gap-2.5 overflow-hidden px-1.5">
+          <div className="min-w-0 shrink-0">
+            {expanded ? (
+              <KinzoLogo className="h-7 w-auto max-w-35 object-contain" />
+            ) : (
+              <KinzoLogo
+                compact
+                className="h-7 w-auto max-w-11 object-contain"
+              />
+            )}
+          </div>
+
+          <div
+            className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ${expanded ? "w-auto opacity-100" : "w-0 opacity-0"
+              }`}
+          >
+            <p className="truncate text-[11px] text-muted-foreground">
+              Management Panel
+            </p>
+          </div>
         </div>
 
-        <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5">
+        <nav aria-label="Admin navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5">
           <div>
             {expanded && (
               <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -168,13 +206,11 @@ export default function AdminShell({
               title="Dashboard"
               onClick={() => setMobileOpen(false)}
               aria-current={pathname === "/admin" ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-xs font-medium transition-colors ${
-                expanded ? "" : "justify-center"
-              } ${
-                pathname === "/admin"
+              className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-xs font-medium transition-colors ${expanded ? "" : "justify-center"
+                } ${pathname === "/admin"
                   ? "bg-primary text-white shadow-sm"
                   : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
-              }`}
+                }`}
             >
               <LayoutDashboard size={18} className="shrink-0" />
               {expanded && (
@@ -186,18 +222,25 @@ export default function AdminShell({
             </Link>
           </div>
 
-          {navigationSections.map((section) => (
-            <div key={section.label}>
-              {expanded && (
-                <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {section.label}
-                </p>
-              )}
-              <div className="space-y-1">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  if (item.href) {
-                    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          {navigationSections.map((section) => {
+            const visibleItems = section.items.filter(
+              (item) => !item.ownerOnly || role === "OWNER",
+            );
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <div key={section.label}>
+                {expanded && (
+                  <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {section.label}
+                  </p>
+                )}
+                <div className="space-y-1">
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.exact
+                      ? pathname === item.href
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
                     return (
                       <Link
                         key={item.label}
@@ -205,13 +248,11 @@ export default function AdminShell({
                         title={item.label}
                         onClick={() => setMobileOpen(false)}
                         aria-current={active ? "page" : undefined}
-                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
-                          expanded ? "" : "justify-center"
-                        } ${
-                          active
+                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${expanded ? "" : "justify-center"
+                          } ${active
                             ? "bg-primary text-white shadow-sm"
                             : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
-                        }`}
+                          }`}
                       >
                         <Icon size={18} className="shrink-0" />
                         {expanded && (
@@ -222,85 +263,58 @@ export default function AdminShell({
                         )}
                       </Link>
                     );
-                  }
-                  return null;
-                })}
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <div>
             {expanded && (
               <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Account & System
+                System &amp; Account
               </p>
             )}
             <div className="space-y-1">
+              {role === "OWNER" && (
+                <Link
+                  href="/admin/security"
+                  title="Security Audit Logs"
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${expanded ? "" : "justify-center"
+                    } ${pathname === "/admin/security" || pathname.startsWith("/admin/security/")
+                      ? "bg-primary text-white shadow-sm"
+                      : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
+                    }`}
+                >
+                  <ShieldCheck size={18} className="shrink-0" />
+                  {expanded && (
+                    <>
+                      <span className="truncate">Security Audit Logs</span>
+                      <ChevronRight size={14} className="ml-auto shrink-0" />
+                    </>
+                  )}
+                </Link>
+              )}
+
               <Link
                 href="/admin/profile"
                 title="Profile"
                 onClick={() => setMobileOpen(false)}
-                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
-                  expanded ? "" : "justify-center"
-                } ${
-                  pathname === "/admin/profile"
+                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${expanded ? "" : "justify-center"
+                  } ${pathname === "/admin/profile"
                     ? "bg-primary text-white shadow-sm"
                     : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
-                }`}
+                  }`}
               >
                 <UserRound size={18} className="shrink-0" />
                 {expanded && (
                   <>
-                    <span className="truncate">Owner / Admin Profile</span>
+                    <span className="truncate">Profile</span>
                     <ChevronRight size={14} className="ml-auto shrink-0" />
                   </>
                 )}
               </Link>
-
-              {role === "OWNER" && (
-                <>
-                  <Link
-                    href="/admin/admins"
-                    title="Admin Management"
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
-                      expanded ? "" : "justify-center"
-                    } ${
-                      pathname === "/admin/admins" || pathname.startsWith("/admin/admins/")
-                        ? "bg-primary text-white shadow-sm"
-                        : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
-                    }`}
-                  >
-                    <UserCog size={18} className="shrink-0" />
-                    {expanded && (
-                      <>
-                        <span className="truncate">Admin Management</span>
-                        <ChevronRight size={14} className="ml-auto shrink-0" />
-                      </>
-                    )}
-                  </Link>
-                  <Link
-                    href="/admin/security"
-                    title="Security Governance"
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs font-medium transition-colors ${
-                      expanded ? "" : "justify-center"
-                    } ${
-                      pathname === "/admin/security" || pathname.startsWith("/admin/security/")
-                        ? "bg-primary text-white shadow-sm"
-                        : "text-foreground/85 hover:bg-primary/15 hover:text-primary"
-                    }`}
-                  >
-                    <ShieldCheck size={18} className="shrink-0" />
-                    {expanded && (
-                      <>
-                        <span className="truncate">Security Governance</span>
-                        <ChevronRight size={14} className="ml-auto shrink-0" />
-                      </>
-                    )}
-                  </Link>
-                </>
-              )}
             </div>
           </div>
         </nav>
@@ -328,9 +342,8 @@ export default function AdminShell({
               title="Logout"
               disabled={logoutLoading}
               onClick={() => void performLogout("/api/auth/logout")}
-              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-foreground/85 transition-colors hover:bg-muted disabled:opacity-50 ${
-                expanded ? "" : "justify-center"
-              }`}
+              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-foreground/85 transition-colors hover:bg-muted disabled:opacity-50 ${expanded ? "" : "justify-center"
+                }`}
             >
               <LogOut size={16} className="shrink-0" />
               {expanded && <span>{logoutLoading ? "Please wait..." : "Logout"}</span>}
@@ -340,9 +353,8 @@ export default function AdminShell({
               title="Logout Other Devices"
               disabled={logoutLoading}
               onClick={() => void handleLogoutOtherDevices()}
-              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-secondary transition-colors hover:bg-secondary/10 disabled:opacity-50 ${
-                expanded ? "" : "justify-center"
-              }`}
+              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs text-secondary transition-colors hover:bg-secondary/10 disabled:opacity-50 ${expanded ? "" : "justify-center"
+                }`}
             >
               <ShieldCheck size={16} className="shrink-0" />
               {expanded && <span>Logout Other Devices</span>}
@@ -367,9 +379,8 @@ export default function AdminShell({
       <aside
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        className={`glass-nav fixed inset-y-0 left-0 z-50 flex flex-col rounded-none border-y-0 border-l-0 p-3 transition-all duration-200 lg:translate-x-0 ${
-          expanded ? "w-72" : "lg:w-[74px]"
-        } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={`glass-nav fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden rounded-none border-y-0 border-l-0 p-3 transition-all duration-200 lg:translate-x-0 ${expanded ? "lg:w-72" : "lg:w-[74px]"
+          } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-3 flex items-center justify-end lg:hidden">
           <button

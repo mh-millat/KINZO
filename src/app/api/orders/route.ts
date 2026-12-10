@@ -10,6 +10,7 @@ import {
     getUserOrders,
 } from "@/lib/order/order.service";
 import { createOrderSchema } from "@/lib/order/order-validation.schema";
+import { logUserActivity, touchLatestSessionActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
                 { success: false, message: "Authentication required" },
                 { status: 401 }
@@ -48,18 +49,18 @@ export async function POST(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (user && !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
-                { success: false, message: "Authentication required" },
-                { status: 401 }
+                { success: false, message: "Access denied" },
+                { status: 403 }
             );
         }
 
         const rateLimited = await enforceRateLimit(request, {
-            prefix: "kinzo:orders:create",
+            prefix: user ? "kinzo:orders:create" : "kinzo:orders:guest",
             limit: 10,
             window: "10 m",
-            identifier: `user:${user.id}`,
+            ...(user ? { identifier: `user:${user.id}` } : {}),
         });
         if (rateLimited) return rateLimited;
 
@@ -87,7 +88,27 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const order = await createOrder(user.id, validation.data);
+        const order = await createOrder(user?.id ?? null, validation.data);
+
+        if (user) {
+            await Promise.all([
+                logUserActivity({
+                    userId: user.id,
+                    action: "ORDER_PLACED",
+                    category: "ORDER",
+                    description: `Placed order ${order.orderNumber} via ${order.paymentMethod}`,
+                    path: "/cart",
+                    request,
+                    metadata: {
+                        orderId: order.orderId,
+                        orderNumber: order.orderNumber,
+                        paymentMethod: order.paymentMethod,
+                        totalMinor: order.totalMinor,
+                    },
+                }),
+                touchLatestSessionActivity(user.id),
+            ]);
+        }
 
         return NextResponse.json(
             {

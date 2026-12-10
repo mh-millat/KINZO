@@ -1,4 +1,4 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
@@ -16,6 +16,7 @@ import {
   updateAccountProfile,
   ProfileError,
 } from "@/lib/account/profile.service";
+import { logUserActivity, touchLatestSessionActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -98,6 +99,18 @@ export async function PATCH(request: NextRequest) {
       user.id,
       validation.data
     );
+
+    await Promise.all([
+      logUserActivity({
+        userId: user.id,
+        action: "PROFILE_UPDATED",
+        category: "PROFILE",
+        description: "Updated account profile details",
+        path: "/profile",
+        request,
+      }),
+      touchLatestSessionActivity(user.id),
+    ]);
 
     return NextResponse.json({
       success: true,

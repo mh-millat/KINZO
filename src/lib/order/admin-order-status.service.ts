@@ -11,7 +11,7 @@ import { AdminOrderError } from "./admin-order.service";
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     status: string;
     paymentStatus: string;
@@ -41,14 +41,14 @@ type OrderItemDocument = Document & {
 type CouponUsageDocument = Document & {
     _id: ObjectId;
     couponId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderId: ObjectId;
 };
 
 const transitions: Record<string, string[]> = {
     PENDING: ["CONFIRMED", "CANCELLED"],
-    CONFIRMED: ["PROCESSING"],
-    PROCESSING: ["SHIPPED"],
+    CONFIRMED: ["PROCESSING", "CANCELLED"],
+    PROCESSING: ["SHIPPED", "CANCELLED"],
     SHIPPED: ["DELIVERED"],
     DELIVERED: [],
     CANCELLED: [],
@@ -137,28 +137,22 @@ export async function updateAdminOrder(
             if (nextStatus === "CONFIRMED") {
                 if (
                     order.status !== "PENDING" ||
-                    order.paymentMethod !== "COD" ||
-                    order.paymentStatus !== "PENDING" ||
-                    payment.provider !== "COD" ||
-                    payment.status !== "PENDING"
+                    (order.paymentMethod !== "COD" && order.paymentStatus !== "PAID")
                 ) {
                     throw new AdminOrderError(
-                        "Only pending COD orders can be manually confirmed",
+                        "Only pending COD orders or paid online orders can be confirmed",
                         409
                     );
                 }
+                update.confirmedAt = now;
             }
 
             if (nextStatus === "CANCELLED") {
                 if (
-                    order.status !== "PENDING" ||
-                    order.paymentMethod !== "COD" ||
-                    order.paymentStatus !== "PENDING" ||
-                    payment.provider !== "COD" ||
-                    payment.status !== "PENDING"
+                    !["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status)
                 ) {
                     throw new AdminOrderError(
-                        "Only unpaid pending COD orders can be cancelled here",
+                        "Only orders prior to shipment can be cancelled here",
                         409
                     );
                 }
@@ -183,17 +177,20 @@ export async function updateAdminOrder(
                         );
                     }
 
+                    const isPaidOrder = order.paymentStatus === "PAID";
                     const result = await inventory.updateOne(
                         {
                             productId: item.productId,
                             variantId: item.variantId,
-                            reservedQty: { $gte: item.quantity },
+                            ...(isPaidOrder ? {} : { reservedQty: { $gte: item.quantity } }),
                         },
                         {
-                            $inc: {
-                                reservedQty: -item.quantity,
-                                availableQty: item.quantity,
-                            },
+                            $inc: isPaidOrder
+                                ? { availableQty: item.quantity }
+                                : {
+                                    reservedQty: -item.quantity,
+                                    availableQty: item.quantity,
+                                },
                             $set: { updatedAt: now },
                         },
                         { session }
@@ -227,9 +224,13 @@ export async function updateAdminOrder(
                 );
 
                 if (order.couponCode) {
+                    const userMatches = order.userId
+                        ? Boolean(couponUsage?.userId && couponUsage.userId.equals(order.userId))
+                        : couponUsage?.userId == null;
+
                     if (
                         !couponUsage ||
-                        !couponUsage.userId.equals(order.userId)
+                        !userMatches
                     ) {
                         throw new AdminOrderError(
                             "Verified coupon usage record not found"

@@ -1,4 +1,4 @@
-﻿import "server-only";
+import "server-only";
 
 import { ObjectId, type Document, type Filter } from "mongodb";
 
@@ -24,7 +24,15 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
 
     const query: Filter<Document> = {};
 
-    if (filters.status) query.status = filters.status;
+    if (filters.status) {
+        query.status = filters.status;
+    } else if (filters.view === "UNCONFIRMED") {
+        query.status = "PENDING";
+    } else if (filters.view === "CONFIRMED") {
+        query.status = {
+            $in: ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
+        };
+    }
     if (filters.paymentStatus) query.paymentStatus = filters.paymentStatus;
     if (filters.paymentMethod) query.paymentMethod = filters.paymentMethod;
 
@@ -76,6 +84,10 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
 
         query.$or = [
             { orderNumber: pattern },
+            { guestEmail: pattern },
+            { guestPhone: pattern },
+            { "shippingAddressSnapshot.fullName": pattern },
+            { "shippingAddressSnapshot.phone": pattern },
             ...(matchingUserIds.length
                 ? [{ userId: { $in: matchingUserIds } }]
                 : []),
@@ -105,10 +117,12 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
     const orderIds = orderDocuments.map((order) => order._id);
     const userIds = [
         ...new Map(
-            orderDocuments.map((order) => [
-                String(order.userId),
-                order.userId,
-            ])
+            orderDocuments
+                .filter((order) => Boolean(order.userId))
+                .map((order) => [
+                    String(order.userId),
+                    order.userId,
+                ])
         ).values(),
     ];
 
@@ -151,8 +165,9 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
     }
 
     const data = orderDocuments.map((order) => {
-        const user = userMap.get(String(order.userId));
+        const user = order.userId ? userMap.get(String(order.userId)) : undefined;
         const payment = paymentMap.get(String(order._id));
+        const shipping = (order.shippingAddressSnapshot ?? null) as Record<string, unknown> | null;
 
         return {
             orderId: String(order._id),
@@ -167,6 +182,7 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
             totalMinor: order.totalMinor,
             currency: order.currency,
             couponCode: order.couponCode ?? null,
+            confirmedAt: order.confirmedAt ?? null,
             createdAt: order.createdAt,
             customer: user
                 ? {
@@ -176,7 +192,13 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
                     email: user.email ?? null,
                     phone: user.phone ?? null,
                 }
-                : null,
+                : shipping
+                    ? {
+                        name: `${String(shipping.fullName ?? "Guest")} (Guest)`,
+                        email: typeof order.guestEmail === "string" ? order.guestEmail : null,
+                        phone: typeof shipping.phone === "string" ? shipping.phone : (typeof order.guestPhone === "string" ? order.guestPhone : null),
+                    }
+                    : null,
             payment: payment
                 ? {
                     provider: payment.provider,
@@ -259,19 +281,21 @@ export async function getAdminOrderDetails(orderId: string) {
 
     const [customer, items, paymentRecords, shipmentRecords, logs] =
         await Promise.all([
-            users.findOne(
-                { _id: order.userId },
-                {
-                    projection: {
-                        firstName: 1,
-                        lastName: 1,
-                        email: 1,
-                        phone: 1,
-                        status: 1,
-                        createdAt: 1,
-                    },
-                }
-            ),
+            order.userId
+                ? users.findOne(
+                    { _id: order.userId },
+                    {
+                        projection: {
+                            firstName: 1,
+                            lastName: 1,
+                            email: 1,
+                            phone: 1,
+                            status: 1,
+                            createdAt: 1,
+                        },
+                    }
+                )
+                : Promise.resolve(null),
             orderItems.find({ orderId: id })
                 .sort({ createdAt: 1 })
                 .toArray(),
@@ -326,7 +350,21 @@ export async function getAdminOrderDetails(orderId: string) {
                 status: customer.status ?? null,
                 joinedAt: customer.createdAt ?? null,
             }
-            : null,
+            : order.shippingAddressSnapshot
+                ? {
+                    customerId: "guest",
+                    name: `${String((order.shippingAddressSnapshot as Record<string, unknown>).fullName ?? "Guest")} (Guest)`,
+                    email: typeof order.guestEmail === "string" ? order.guestEmail : null,
+                    phone:
+                        typeof (order.shippingAddressSnapshot as Record<string, unknown>).phone === "string"
+                            ? String((order.shippingAddressSnapshot as Record<string, unknown>).phone)
+                            : typeof order.guestPhone === "string"
+                                ? order.guestPhone
+                                : null,
+                    status: "GUEST",
+                    joinedAt: null,
+                }
+                : null,
         items: items.map((item) => ({
             itemId: String(item._id),
             productId: String(item.productId),

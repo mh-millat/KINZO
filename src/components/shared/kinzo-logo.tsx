@@ -107,7 +107,7 @@ export default function KinzoLogo({
         height={72}
         priority
         unoptimized
-        className={`w-auto shrink-0 object-contain transition-all duration-200 dark:brightness-110 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.28)] ${
+        className={`w-auto p-1 shrink-0 object-contain transition-all duration-200 dark:brightness-110 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.28)] ${
           compact
             ? "h-7 sm:h-8 md:h-9"
             : "h-7 sm:h-9 md:h-11 lg:h-12"

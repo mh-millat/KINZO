@@ -1,4 +1,4 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
@@ -23,7 +23,7 @@ export async function DELETE(
   try {
     const user = await getAuthenticatedUser(request);
 
-    if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+    if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Authentication required" },
         { status: 401 }

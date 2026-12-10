@@ -9,7 +9,7 @@ import { getSslCommerzConfig } from "./sslcommerz.config";
 type PaymentDocument = Document & {
     _id: ObjectId;
     orderId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     provider: string;
     amountMinor: number;
     currency: string;
@@ -19,7 +19,7 @@ type PaymentDocument = Document & {
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     totalMinor: number;
     currency: string;
@@ -219,9 +219,13 @@ export async function validateSslCommerzTransaction(
         );
     }
 
+    const expectedValueB = payment.userId
+        ? payment.userId.toString()
+        : "guest";
+
     if (
         gatewayData.value_a !== order._id.toString() ||
-        gatewayData.value_b !== payment.userId.toString()
+        gatewayData.value_b !== expectedValueB
     ) {
         throw new SslCommerzVerificationError(
             "Gateway order reference mismatch",
@@ -241,7 +245,7 @@ export async function validateSslCommerzTransaction(
         orderId: order._id.toString(),
         orderNumber: order.orderNumber,
         paymentId: payment._id.toString(),
-        userId: payment.userId.toString(),
+        userId: expectedValueB,
         transactionDate: gatewayData.tran_date ?? null,
     };
 }

@@ -41,6 +41,7 @@ export const shippingAddressSchema = z.object({
 
 export const paymentMethodSchema = z.enum([
   "COD",
+  "SSLCOMMERZ",
   "BKASH",
   "NAGAD",
   "ROCKET",
@@ -54,10 +55,20 @@ const couponCodeSchema = z
   .regex(/^[A-Z0-9_-]+$/i, "Invalid coupon code")
   .transform((value) => value.toUpperCase());
 
+const guestOrderItemSchema = z.object({
+  productId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid product ID"),
+  variantId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid variant ID").nullable().optional(),
+  quantity: z.number().int().min(1).max(20),
+});
+
 export const createOrderSchema = z.object({
   shippingAddress: shippingAddressSchema,
 
   paymentMethod: paymentMethodSchema,
+
+  guestEmail: z.string().trim().email("Invalid email address").max(200).nullable().optional(),
+
+  items: z.array(guestOrderItemSchema).min(1).max(50).optional(),
 
   couponCode: couponCodeSchema.nullable().optional(),
 

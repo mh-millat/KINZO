@@ -16,7 +16,7 @@ import {
 type PaymentDocument = Document & {
     _id: ObjectId;
     orderId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     provider: string;
     providerReference?: string | null;
     transactionId?: string | null;
@@ -26,7 +26,7 @@ type PaymentDocument = Document & {
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     status: string;
     paymentStatus: string;
@@ -52,7 +52,7 @@ type InventoryDocument = Document & {
 type CouponUsageDocument = Document & {
     _id: ObjectId;
     couponId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderId: ObjectId;
 };
 
@@ -128,7 +128,10 @@ export async function releaseFailedSslCommerzPayment(
 
     const paymentObjectId = new ObjectId(verified.paymentId);
     const orderObjectId = new ObjectId(verified.orderId);
-    const userObjectId = new ObjectId(verified.userId);
+    const userObjectId =
+        verified.userId === "guest"
+            ? null
+            : new ObjectId(verified.userId);
 
     return runMongoTransaction(async (session) => {
         const payments =
@@ -316,7 +319,7 @@ export async function releaseFailedSslCommerzPayment(
                     quantity: item.quantity,
                     referenceId: orderObjectId,
                     note: `Failed online payment stock release: ${order.orderNumber}`,
-                    createdBy: userObjectId,
+                    createdBy: userObjectId ?? orderObjectId,
                     createdAt: now,
                 },
                 { session }
@@ -339,7 +342,11 @@ export async function releaseFailedSslCommerzPayment(
             }
 
             // Ensure the usage belongs to this order's customer.
-            if (!couponUsage.userId.equals(userObjectId)) {
+            const userMatches = userObjectId
+                ? Boolean(couponUsage.userId && couponUsage.userId.equals(userObjectId))
+                : couponUsage.userId == null;
+
+            if (!userMatches) {
                 throw new PaymentReleaseError(
                     "Coupon usage user mismatch"
                 );

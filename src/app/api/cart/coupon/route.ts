@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
 
         if (
             !user ||
-            !["MEMBER", "ADMIN"].includes(user.role)
+            !["MEMBER", "ADMIN", "OWNER"].includes(user.role)
         ) {
             return NextResponse.json(
                 {

@@ -33,15 +33,15 @@ const currencyFormatter = new Intl.NumberFormat("en-BD", {
 });
 
 const quickActions = [
-  { title: "Manage Products", description: "Add and update store products", icon: Package, href: "/admin/products" },
+  { title: "New / Unconfirmed Orders", description: "Confirm or cancel incoming PENDING orders", icon: Clock3, href: "/admin/orders/unconfirmed" },
+  { title: "Confirmed Orders", description: "Advance Processing, Shipped, and Delivered stages", icon: ClipboardList, href: "/admin/orders/confirmed" },
+  { title: "Manage Products", description: "Add, edit, and assign Flash Sale items", icon: Package, href: "/admin/products" },
+  { title: "Manage Categories", description: "Organize categories, banners & homepage", icon: Layers, href: "/admin/categories" },
   { title: "Manage Inventory", description: "Monitor and update stock", icon: Boxes, href: "/admin/inventory" },
-  { title: "Low Stock", description: "Review items that need restocking", icon: AlertTriangle, href: "/admin/inventory/low-stock" },
-  { title: "Manage Categories", description: "Organize product categories", icon: Layers, href: "/admin/categories" },
-  { title: "Manage Brands", description: "Manage your store brands", icon: Tag, href: "/admin/brands" },
-  { title: "Manage Orders", description: "Review and process customer orders", icon: ClipboardList, href: "/admin/orders" },
-  { title: "Manage Customers", description: "View customer accounts and activity", icon: UserRound, href: "/admin/customers" },
+  { title: "Low Stock Alerts", description: "Review items that need restocking", icon: AlertTriangle, href: "/admin/inventory/low-stock" },
+  { title: "Manage Users", description: "Inspect user access, IP/location & activity", icon: UserRound, href: "/admin/customers" },
   { title: "Coupons & Offers", description: "Manage discounts and promotions", icon: Tag, href: "/admin/coupons" },
-  { title: "Homepage & Banners", description: "Manage homepage content and banners", icon: PanelsTopLeft, href: "/admin/homepage" },
+  { title: "Homepage & Banners", description: "Manage hero & promo banners", icon: PanelsTopLeft, href: "/admin/homepage" },
   { title: "Delivery Settings", description: "Configure delivery areas and charges", icon: Truck, href: "/admin/delivery" },
   { title: "Sales Reports", description: "Review sales and payment performance", icon: BarChart3, href: "/admin/reports" },
 ];

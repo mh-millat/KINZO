@@ -23,6 +23,7 @@ type CustomerRow = {
   name: string;
   email: string;
   phone: string | null;
+  role: "MEMBER" | "ADMIN" | "OWNER";
   status: "ACTIVE" | "SUSPENDED";
   emailVerified: boolean;
   phoneVerified: boolean;
@@ -73,6 +74,12 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
+function roleBadgeClass(role: CustomerRow["role"]) {
+  if (role === "OWNER") return "border border-secondary/40 bg-secondary/20 text-secondary";
+  if (role === "ADMIN") return "border border-primary/40 bg-primary/15 text-primary";
+  return "border border-border bg-muted text-muted-foreground";
+}
+
 function statusClass(status: CustomerRow["status"]) {
   return status === "ACTIVE"
     ? "bg-emerald-500/10 text-emerald-600"
@@ -87,6 +94,7 @@ export default function AdminCustomersPage() {
   const [total, setTotal] = useState(0);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [status, setStatus] = useState("");
   const [verification, setVerification] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -111,6 +119,7 @@ export default function AdminCustomersPage() {
       });
 
       if (search) params.set("search", search);
+      if (roleFilter) params.set("role", roleFilter);
       if (status) params.set("status", status);
       if (verification) params.set("verification", verification);
       if (fromDate) params.set("fromDate", fromDate);
@@ -140,7 +149,7 @@ export default function AdminCustomersPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, search, status, verification, fromDate, toDate]);
+  }, [page, search, roleFilter, status, verification, fromDate, toDate]);
 
   useEffect(() => {
     void loadCustomers();
@@ -160,6 +169,7 @@ export default function AdminCustomersPage() {
   function clearFilters() {
     setSearchInput("");
     setSearch("");
+    setRoleFilter("");
     setStatus("");
     setVerification("");
     setFromDate("");
@@ -168,17 +178,17 @@ export default function AdminCustomersPage() {
   }
 
   const hasFilters = Boolean(
-    search || status || verification || fromDate || toDate
+    search || roleFilter || status || verification || fromDate || toDate
   );
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">Store Management</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Customers</h1>
+          <p className="text-sm text-muted-foreground">Users &amp; Access</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Manage Users</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            View customer accounts, contact details and account status.
+            View all registered users, roles, email addresses, and click the Eye button to inspect access location &amp; activity.
           </p>
         </div>
 
@@ -259,7 +269,19 @@ export default function AdminCustomersPage() {
             </button>
           </form>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <select
+              value={roleFilter}
+              onChange={(event) => updateFilter(setRoleFilter, event.target.value)}
+              aria-label="Filter by user role"
+              className="h-10 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            >
+              <option value="">All roles</option>
+              <option value="MEMBER">Member</option>
+              <option value="ADMIN">Admin</option>
+              <option value="OWNER">Owner</option>
+            </select>
+
             <select
               value={status}
               onChange={(event) => updateFilter(setStatus, event.target.value)}
@@ -389,8 +411,9 @@ export default function AdminCustomersPage() {
               <table className="w-full min-w-[850px] text-left text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">Customer</th>
-                    <th className="px-4 py-3 font-semibold">Contact</th>
+                    <th className="px-5 py-3 font-semibold">User &amp; Email</th>
+                    <th className="px-4 py-3 font-semibold">Role</th>
+                    <th className="px-4 py-3 font-semibold">Contact &amp; Last Login</th>
                     <th className="px-4 py-3 font-semibold">Verification</th>
                     <th className="px-4 py-3 font-semibold">Account status</th>
                     <th className="px-4 py-3 font-semibold">Registered</th>
@@ -408,6 +431,12 @@ export default function AdminCustomersPage() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           {customer.email}
                         </p>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadgeClass(customer.role ?? "MEMBER")}`}>
+                          {customer.role ?? "MEMBER"}
+                        </span>
                       </td>
 
                       <td className="px-4 py-4">

@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { apiErrorResponse } from "@/lib/api-error";
 import { getCollection, runMongoTransaction } from "@/lib/database/mongodb";
@@ -6,6 +6,7 @@ import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
 import { hashRefreshToken } from "@/lib/auth/auth-session.service";
 import { createAccessToken } from "@/lib/auth/auth-token.service";
 import { env } from "@/lib/config/env";
+import { logUserActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -122,6 +123,15 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 }
     );
+
+    await logUserActivity({
+      userId: user.id,
+      action: "LOGOUT_ALL_DEVICES",
+      category: "AUTH",
+      description: "Signed out all other active devices",
+      path: "/account",
+      request,
+    });
 
     response.cookies.set("kinzo_access", accessToken, {
       httpOnly: true,

@@ -17,6 +17,8 @@ import {
 
 type CartItem = {
   _id: string;
+  productId?: string;
+  variantId?: string | null;
   quantity: number;
   unitPriceMinor: number;
   productNameSnapshot: string;
@@ -50,6 +52,8 @@ const money = (amount: number) =>
 function buildGuestCartState(guestItems: GuestCartItem[]): Cart {
   const items: CartItem[] = guestItems.map((item) => ({
     _id: item._id,
+    productId: item.productId,
+    variantId: item.variantId ?? null,
     quantity: item.quantity,
     unitPriceMinor: item.unitPriceMinor,
     productNameSnapshot: item.productNameSnapshot,
@@ -86,7 +90,8 @@ export default function CartPageClient() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"COD">("COD");
+  const [paymentMethod, setPaymentMethod] = useState<"COD" | "SSLCOMMERZ">("COD");
+  const [guestEmail, setGuestEmail] = useState("");
   const [customerNote, setCustomerNote] = useState("");
   const [shippingAddress, setShippingAddress] = useState({
     fullName: "",
@@ -370,6 +375,16 @@ export default function CartPageClient() {
 
     setSubmitting(true);
     try {
+      const guestItemsPayload = isGuest
+        ? cart.items
+            .filter((item) => item.isAvailable && item.productId)
+            .map((item) => ({
+              productId: item.productId!,
+              variantId: item.variantId ?? null,
+              quantity: item.quantity,
+            }))
+        : undefined;
+
       const response = await fetch("/api/orders", {
         method: "POST",
         credentials: "same-origin",
@@ -377,22 +392,25 @@ export default function CartPageClient() {
         body: JSON.stringify({
           shippingAddress,
           paymentMethod,
+          guestEmail: isGuest ? guestEmail.trim() || null : undefined,
+          items: guestItemsPayload,
           customerNote: customerNote.trim() || null,
         }),
       });
       const data = await response.json().catch(() => null);
 
-      if (response.status === 401) {
-        router.replace("/login?next=%2Fcart");
-        return;
-      }
       if (!response.ok || !data?.success || !data?.order?.orderId) {
         throw new Error(data?.message || "Could not create your order.");
       }
 
+      if (isGuest) {
+        clearGuestCartItems();
+        setCartCountDirect(0);
+      }
+
       if (paymentMethod === "COD") {
         await showSuccess({ title: "Order placed successfully", text: "Your order number is " + data.order.orderNumber });
-        router.push("/account");
+        router.push(isGuest ? "/" : "/account");
         return;
       }
 
@@ -404,10 +422,6 @@ export default function CartPageClient() {
       });
       const sessionData = await sessionResponse.json().catch(() => null);
 
-      if (sessionResponse.status === 401) {
-        router.replace("/login?next=%2Fcart");
-        return;
-      }
       if (!sessionResponse.ok || !sessionData?.success || typeof sessionData?.session?.gatewayUrl !== "string") {
         throw new Error(sessionData?.message || "Order created, but payment could not be initialized. Retry payment from your order.");
       }
@@ -578,22 +592,17 @@ export default function CartPageClient() {
                 Delivery charges and any applicable discounts are calculated at checkout.
               </p>
             </div>
-            {isGuest ? (
-              <div className="mt-4 space-y-2.5 rounded-xl border border-border bg-muted/40 p-3.5">
-                <p className="text-xs font-semibold text-foreground">
-                  Sign in to complete your Cash on Delivery order
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Your guest cart items are saved and will automatically sync when you sign in.
-                </p>
+            {isGuest && (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-[11px]">
+                <span className="text-foreground/90">Checking out as Guest</span>
                 <Link
                   href="/login?next=%2Fcart"
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-secondary"
+                  className="font-semibold text-primary hover:underline"
                 >
-                  Sign in to checkout <ArrowRight className="h-3.5 w-3.5" />
+                  Sign in instead
                 </Link>
               </div>
-            ) : (
+            )}
             <form onSubmit={handleCheckout} className="mt-4 space-y-3">
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Shipping address</h3>
@@ -602,6 +611,16 @@ export default function CartPageClient() {
 
               <input required minLength={2} maxLength={150} autoComplete="name" placeholder="Full name" value={shippingAddress.fullName} onChange={(e) => setShippingAddress((v) => ({ ...v, fullName: e.target.value }))} className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
               <input required type="tel" autoComplete="tel" placeholder="Phone (01XXXXXXXXX)" value={shippingAddress.phone} onChange={(e) => setShippingAddress((v) => ({ ...v, phone: e.target.value }))} className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+              {isGuest && (
+                <input
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Email (optional, for order updates)"
+                  value={guestEmail}
+                  onChange={(e) => setGuestEmail(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
+                />
+              )}
               <input required minLength={5} maxLength={250} autoComplete="street-address" placeholder="Address line 1 / House, Road" value={shippingAddress.addressLine1} onChange={(e) => setShippingAddress((v) => ({ ...v, addressLine1: e.target.value }))} className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
               <input maxLength={250} placeholder="Address line 2 (optional)" value={shippingAddress.addressLine2} onChange={(e) => setShippingAddress((v) => ({ ...v, addressLine2: e.target.value }))} className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
 
@@ -615,7 +634,7 @@ export default function CartPageClient() {
               <div className="border-t border-border pt-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Payment method</h3>
                 <div className="mt-2 grid gap-2">
-                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-primary bg-primary/10 p-2.5 text-xs">
+                  <label className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 text-xs transition ${paymentMethod === "COD" ? "border-primary bg-primary/10" : "border-border bg-background/40 hover:border-primary/40"}`}>
                     <span className="flex items-center gap-2">
                       <input
                         type="radio"
@@ -628,30 +647,28 @@ export default function CartPageClient() {
                       <span className="font-medium text-foreground">Cash on Delivery</span>
                     </span>
                     <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      Active
+                      COD
                     </span>
                   </label>
 
-                  <div
-                    aria-disabled="true"
-                    className="flex cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 p-2.5 text-xs opacity-60"
-                  >
+                  <label className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 text-xs transition ${paymentMethod === "SSLCOMMERZ" ? "border-secondary bg-secondary/10" : "border-border bg-background/40 hover:border-secondary/40"}`}>
                     <span className="flex items-center gap-2">
                       <input
                         type="radio"
                         name="paymentMethod"
-                        value="ONLINE"
-                        disabled
-                        className="h-3.5 w-3.5"
+                        value="SSLCOMMERZ"
+                        checked={paymentMethod === "SSLCOMMERZ"}
+                        onChange={() => setPaymentMethod("SSLCOMMERZ")}
+                        className="h-3.5 w-3.5 accent-secondary"
                       />
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        Online Payment (SSLCOMMERZ · bKash / Nagad / Cards)
+                      <span className="text-[11px] font-medium text-foreground">
+                        Online Payment (SSLCOMMERZ · Cards / bKash / Nagad / Rocket)
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-semibold text-secondary">
-                      Coming Soon
+                      Instant
                     </span>
-                  </div>
+                  </label>
                 </div>
               </div>
 
@@ -661,11 +678,14 @@ export default function CartPageClient() {
               </div>
 
               <button type="submit" disabled={submitting || loading || clearing || !!busyId || !cart?.availableItemsCount || !!cart?.unavailableItemsCount} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
-                {submitting ? "Processing..." : "Place order (COD)"}
+                {submitting
+                  ? "Processing..."
+                  : paymentMethod === "SSLCOMMERZ"
+                    ? "Proceed to SSLCommerz Payment"
+                    : "Place order (COD)"}
                 {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
               </button>
             </form>
-            )}
             <Link
               href="/"
               className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground transition hover:bg-muted"

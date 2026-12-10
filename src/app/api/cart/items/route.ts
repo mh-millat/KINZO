@@ -16,7 +16,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
 
-    if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+    if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Authentication required" },
         { status: 401 }

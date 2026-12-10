@@ -15,7 +15,7 @@ import {
 type PaymentDocument = Document & {
     _id: ObjectId;
     orderId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     provider: string;
     amountMinor: number;
     status: string;
@@ -24,7 +24,7 @@ type PaymentDocument = Document & {
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     status: string;
     paymentStatus: string;
@@ -69,7 +69,9 @@ export async function finalizeSslCommerzPayment(
         new ObjectId(verified.orderId);
 
     const userObjectId =
-        new ObjectId(verified.userId);
+        verified.userId === "guest"
+            ? null
+            : new ObjectId(verified.userId);
 
     return runMongoTransaction(async (session) => {
         const payments =
@@ -251,7 +253,7 @@ export async function finalizeSslCommerzPayment(
                     quantity: item.quantity,
                     referenceId: orderObjectId,
                     note: `Online payment completed: ${order.orderNumber}`,
-                    createdBy: userObjectId,
+                    createdBy: userObjectId ?? orderObjectId,
                     createdAt: now,
                 },
                 { session }

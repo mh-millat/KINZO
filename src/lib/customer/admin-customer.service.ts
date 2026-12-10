@@ -6,6 +6,10 @@ import type {
     AdminCustomerListInput,
     AdminCustomerStatusInput,
 } from "./admin-customer-validation.schema";
+import {
+    parseUserAgent,
+    resolveIpLocation,
+} from "@/lib/activity/user-activity.service";
 
 export class AdminCustomerError extends Error {
     constructor(message: string, public statusCode = 400) {
@@ -49,9 +53,10 @@ function dateRange(fromDate?: string, toDate?: string) {
 
 export async function getAdminCustomers(filters: AdminCustomerListInput) {
     const users = await getCollection<CustomerDocument>("users");
-    const baseFilter: Record<string, unknown> = { role: "MEMBER" };
-    const filter: Record<string, unknown> = { ...baseFilter };
+    const baseFilter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = {};
 
+    if (filters.role) filter.role = filters.role;
     if (filters.status) filter.status = filters.status;
 
     if (filters.verification === "VERIFIED") {
@@ -150,6 +155,7 @@ export async function getAdminCustomers(filters: AdminCustomerListInput) {
             name: [customer.firstName, customer.lastName].filter(Boolean).join(" "),
             email: customer.email,
             phone: customer.phone ?? null,
+            role: customer.role,
             status: customer.status,
             emailVerified: customer.emailVerified,
             phoneVerified: customer.phoneVerified,
@@ -175,7 +181,7 @@ export async function getAdminCustomerDetails(customerId: string) {
     const id = new ObjectId(customerId);
     const users = await getCollection<CustomerDocument>("users");
     const customer = await users.findOne(
-        { _id: id, role: "MEMBER" },
+        { _id: id },
         {
             projection: {
                 passwordHash: 0,
@@ -185,78 +191,93 @@ export async function getAdminCustomerDetails(customerId: string) {
     );
 
     if (!customer) {
-        throw new AdminCustomerError("Customer not found", 404);
+        throw new AdminCustomerError("User not found", 404);
     }
 
-    const addressesCollection = await getCollection("addresses");
-    const ordersCollection = await getCollection("orders");
-    const reviewsCollection = await getCollection("reviews");
-    const wishlistsCollection = await getCollection("wishlists");
-    const wishlistItemsCollection = await getCollection("wishlist_items");
+    const sessionsCollection = await getCollection("sessions");
+    const activitiesCollection = await getCollection("user_activities");
 
-    const [addresses, orders, orderCount, spendingRows, reviews, wishlist] =
-        await Promise.all([
-            addressesCollection.find(
+    const [sessionRows, activityRows] = await Promise.all([
+        sessionsCollection
+            .find(
                 { userId: id },
                 {
                     projection: {
-                        userId: 0,
-                    },
-                }
-            ).sort({ isDefault: -1, createdAt: -1 }).limit(30).toArray(),
-
-            ordersCollection.find(
-                { userId: id },
-                {
-                    projection: {
-                        userId: 0,
-                        customerNote: 0,
-                        adminNote: 0,
-                        shippingAddressSnapshot: 0,
-                        billingAddressSnapshot: 0,
-                    },
-                }
-            ).sort({ createdAt: -1 }).limit(20).toArray(),
-
-            ordersCollection.countDocuments({ userId: id }),
-
-            ordersCollection.aggregate([
-                {
-                    $match: {
-                        userId: id,
-                        paymentStatus: "PAID",
-                        status: { $ne: "CANCELLED" },
+                        refreshTokenHash: 0,
                     },
                 },
-                {
-                    $group: {
-                        _id: null,
-                        totalSpentMinor: { $sum: "$totalMinor" },
-                    },
-                },
-            ]).toArray(),
+            )
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .toArray(),
+        activitiesCollection
+            .find({ userId: id })
+            .sort({ createdAt: -1 })
+            .limit(60)
+            .toArray(),
+    ]);
 
-            reviewsCollection.find(
-                { userId: id },
-                {
-                    projection: {
-                        userId: 0,
-                        comment: 0,
-                    },
+    const now = Date.now();
+    const enrichedSessions = await Promise.all(
+        sessionRows.map(async (sessionDoc) => {
+            const ipAddress =
+                typeof sessionDoc.ipAddress === "string"
+                    ? sessionDoc.ipAddress
+                    : null;
+            const userAgent =
+                typeof sessionDoc.userAgent === "string"
+                    ? sessionDoc.userAgent
+                    : null;
+            const parsedDevice = parseUserAgent(userAgent);
+
+            const hasStoredGeo =
+                typeof sessionDoc.country === "string" ||
+                typeof sessionDoc.city === "string";
+
+            const resolvedLocation = hasStoredGeo
+                ? {
+                    country: (sessionDoc.country as string | null) ?? null,
+                    city: (sessionDoc.city as string | null) ?? null,
+                    region: (sessionDoc.region as string | null) ?? null,
+                    source: (sessionDoc.locationSource as string | null) ?? "stored",
+                    display:
+                        [sessionDoc.city, sessionDoc.region, sessionDoc.country]
+                            .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+                            .join(", ") || "Localhost / Local Network",
                 }
-            ).sort({ createdAt: -1 }).limit(20).toArray(),
+                : await resolveIpLocation(ipAddress, null);
 
-            wishlistsCollection.findOne(
-                { userId: id },
-                { projection: { _id: 1 } }
-            ),
-        ]);
+            const isRevoked = Boolean(sessionDoc.revokedAt);
+            const expiresAt =
+                sessionDoc.expiresAt instanceof Date
+                    ? sessionDoc.expiresAt
+                    : new Date(sessionDoc.expiresAt as string);
+            const isExpired = Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= now;
 
-    const wishlistCount = wishlist
-        ? await wishlistItemsCollection.countDocuments({
-            wishlistId: wishlist._id,
-        })
-        : 0;
+            return {
+                id: String(sessionDoc._id),
+                ipAddress,
+                location: resolvedLocation.display,
+                country: resolvedLocation.country,
+                city: resolvedLocation.city,
+                region: resolvedLocation.region,
+                locationSource: resolvedLocation.source,
+                deviceType: (sessionDoc.deviceType as string | null) ?? parsedDevice.deviceType,
+                browser: (sessionDoc.browser as string | null) ?? parsedDevice.browser,
+                os: (sessionDoc.os as string | null) ?? parsedDevice.os,
+                userAgent,
+                status: isRevoked ? "REVOKED" : isExpired ? "EXPIRED" : "ACTIVE",
+                lastActiveAt: sessionDoc.lastActiveAt ?? sessionDoc.updatedAt ?? sessionDoc.createdAt,
+                createdAt: sessionDoc.createdAt,
+                expiresAt: sessionDoc.expiresAt,
+                revokedAt: sessionDoc.revokedAt ?? null,
+            };
+        }),
+    );
+
+    const activeSessionsCount = enrichedSessions.filter(
+        (item) => item.status === "ACTIVE",
+    ).length;
 
     return {
         customer: {
@@ -266,6 +287,7 @@ export async function getAdminCustomerDetails(customerId: string) {
             name: [customer.firstName, customer.lastName].filter(Boolean).join(" "),
             email: customer.email,
             phone: customer.phone ?? null,
+            role: customer.role,
             status: customer.status,
             suspensionReason: customer.suspensionReason ?? null,
             emailVerified: customer.emailVerified,
@@ -275,49 +297,27 @@ export async function getAdminCustomerDetails(customerId: string) {
             updatedAt: customer.updatedAt,
             lastLoginAt: customer.lastLoginAt ?? null,
         },
-        addresses: addresses.map((address) => ({
-            id: String(address._id),
-            fullName: address.fullName,
-            phone: address.phone,
-            addressLine1: address.addressLine1,
-            addressLine2: address.addressLine2 ?? null,
-            area: address.area,
-            city: address.city,
-            district: address.district,
-            postalCode: address.postalCode ?? null,
-            country: address.country,
-            addressType: address.addressType,
-            isDefault: address.isDefault,
-            createdAt: address.createdAt,
-        })),
-        orders: orders.map((order) => ({
-            id: String(order._id),
-            orderNumber: order.orderNumber,
-            status: order.status,
-            paymentStatus: order.paymentStatus,
-            totalMinor: order.totalMinor,
-            currency: order.currency,
-            placedAt: order.placedAt,
-            createdAt: order.createdAt,
-            deliveredAt: order.deliveredAt ?? null,
-            cancelledAt: order.cancelledAt ?? null,
-        })),
-        orderSummary: {
-            totalOrders: orderCount,
-            totalSpentMinor: spendingRows[0]?.totalSpentMinor ?? 0,
+        accessSummary: {
+            totalSessions: enrichedSessions.length,
+            activeSessions: activeSessionsCount,
+            latestIp: enrichedSessions[0]?.ipAddress ?? null,
+            latestLocation: enrichedSessions[0]?.location ?? "No session recorded",
+            latestDevice: enrichedSessions[0]
+                ? `${enrichedSessions[0].deviceType} · ${enrichedSessions[0].browser} on ${enrichedSessions[0].os}`
+                : "No device recorded",
         },
-        reviews: reviews.map((review) => ({
-            id: String(review._id),
-            productId: String(review.productId),
-            orderId: review.orderId ? String(review.orderId) : null,
-            rating: review.rating,
-            title: review.title ?? null,
-            isVerifiedPurchase: review.isVerifiedPurchase,
-            status: review.status,
-            createdAt: review.createdAt,
+        sessions: enrichedSessions,
+        activities: activityRows.map((row) => ({
+            id: String(row._id),
+            action: String(row.action ?? "ACTIVITY"),
+            category: String(row.category ?? "BROWSE"),
+            description: String(row.description ?? ""),
+            path: typeof row.path === "string" ? row.path : null,
+            ipAddress: typeof row.ipAddress === "string" ? row.ipAddress : null,
+            location: typeof row.location === "string" ? row.location : null,
+            device: typeof row.device === "string" ? row.device : null,
+            createdAt: row.createdAt,
         })),
-        reviewCount: await reviewsCollection.countDocuments({ userId: id }),
-        wishlistCount,
     };
 }
 

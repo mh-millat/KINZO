@@ -460,7 +460,7 @@ async function reserveInventory(
 
 async function validateAndReserveCoupon(
     code: string | null,
-    userId: ObjectId,
+    userId: ObjectId | null,
     session: import("mongodb").ClientSession
 ): Promise<CouponDocument | null> {
     if (!code) return null;
@@ -548,18 +548,20 @@ async function validateAndReserveCoupon(
     const usages =
         await getCollection("coupon_usages");
 
-    const userUsageCount = await usages.countDocuments(
-        {
-            couponId: coupon._id,
-            userId,
-        },
-        { session }
-    );
-
-    if (userUsageCount >= coupon.perUserLimit) {
-        throw new OrderError(
-            "You have reached this coupon's usage limit"
+    if (userId) {
+        const userUsageCount = await usages.countDocuments(
+            {
+                couponId: coupon._id,
+                userId,
+            },
+            { session }
         );
+
+        if (userUsageCount >= coupon.perUserLimit) {
+            throw new OrderError(
+                "You have reached this coupon's usage limit"
+            );
+        }
     }
 
     // Exact usedCount matching protects the reservation
@@ -602,14 +604,14 @@ async function validateAndReserveCoupon(
 
 
 export async function createOrder(
-    userId: string,
+    userId: string | null,
     input: CreateOrderInput
 ) {
-    if (!ObjectId.isValid(userId)) {
+    if (userId !== null && !ObjectId.isValid(userId)) {
         throw new OrderError("Invalid user ID");
     }
 
-    const userObjectId = new ObjectId(userId);
+    const userObjectId = userId ? new ObjectId(userId) : null;
 
     const address: ShippingAddressInput = input.shippingAddress;
     const paymentMethod: PaymentMethod = input.paymentMethod;
@@ -627,50 +629,71 @@ export async function createOrder(
     );
 
     const carts = await getCollection<CartDocument>("carts");
-
-    const cart = await carts.findOne({
-        userId: userObjectId,
-    });
-
-    if (!cart) {
-        throw new OrderError("Cart is empty");
-    }
-
     const cartItemsCollection =
         await getCollection<CartItemDocument>("cart_items");
 
-    const existingItems = await cartItemsCollection
-        .find({ cartId: cart._id })
-        .toArray();
+    let cart: CartDocument | null = null;
+    if (userObjectId) {
+        cart = await carts.findOne({
+            userId: userObjectId,
+        });
 
-    if (existingItems.length === 0) {
+        if (!cart) {
+            throw new OrderError("Cart is empty");
+        }
+
+        const existingItems = await cartItemsCollection
+            .find({ cartId: cart._id })
+            .toArray();
+
+        if (existingItems.length === 0) {
+            throw new OrderError("Cart is empty");
+        }
+    } else if (!input.items || input.items.length === 0) {
         throw new OrderError("Cart is empty");
     }
 
     const couponCode = input.couponCode ?? null;
 
     return runMongoTransaction(async (session) => {
-        const currentCart = await carts.findOne(
-            {
-                _id: cart._id,
-                userId: userObjectId,
-            },
-            { session }
-        );
+        let currentCart: CartDocument | null = null;
+        let currentItems: CartItemDocument[] = [];
 
-        if (!currentCart) {
-            throw new OrderError("Cart is no longer available", 409);
-        }
-
-        const currentItems = await cartItemsCollection
-            .find(
-                { cartId: currentCart._id },
+        if (userObjectId && cart) {
+            currentCart = await carts.findOne(
+                {
+                    _id: cart._id,
+                    userId: userObjectId,
+                },
                 { session }
-            )
-            .toArray();
+            );
 
-        if (currentItems.length === 0) {
-            throw new OrderError("Cart is empty");
+            if (!currentCart) {
+                throw new OrderError("Cart is no longer available", 409);
+            }
+
+            currentItems = await cartItemsCollection
+                .find(
+                    { cartId: currentCart._id },
+                    { session }
+                )
+                .toArray();
+
+            if (currentItems.length === 0) {
+                throw new OrderError("Cart is empty");
+            }
+        } else {
+            const guestCartId = new ObjectId();
+            currentItems = (input.items ?? []).map((item) => ({
+                _id: new ObjectId(),
+                cartId: guestCartId,
+                productId: new ObjectId(item.productId),
+                variantId: item.variantId ? new ObjectId(item.variantId) : null,
+                quantity: item.quantity,
+                unitPriceMinor: 0,
+                productNameSnapshot: "",
+                imageSnapshot: null,
+            }));
         }
 
         const items = await prepareOrderItems(
@@ -780,6 +803,8 @@ export async function createOrder(
                 _id: orderId,
                 orderNumber,
                 userId: userObjectId,
+                guestEmail: userObjectId ? null : (input.guestEmail ?? null),
+                guestPhone: userObjectId ? null : address.phone,
                 status: "PENDING",
                 paymentStatus: "PENDING",
                 paymentMethod,
@@ -866,17 +891,19 @@ export async function createOrder(
             { session }
         );
 
-        // Delete only the cart items used by this order.
+        // Delete only the cart items used by this order for authenticated users.
         // Items added concurrently after checkout began are preserved.
-        await cartItemsCollection.deleteMany(
-            {
-                _id: {
-                    $in: currentItems.map((item) => item._id),
+        if (userObjectId && currentCart) {
+            await cartItemsCollection.deleteMany(
+                {
+                    _id: {
+                        $in: currentItems.map((item) => item._id),
+                    },
+                    cartId: currentCart._id,
                 },
-                cartId: currentCart._id,
-            },
-            { session }
-        );
+                { session }
+            );
+        }
 
         return {
             orderId: orderId.toString(),

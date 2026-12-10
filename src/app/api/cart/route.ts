@@ -9,6 +9,7 @@ import {
     clearCart,
 } from "@/lib/cart/cart.service";
 import { addCartItemSchema } from "@/lib/cart/cart-validation.schema";
+import { logUserActivity, touchLatestSessionActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
                 { success: false, message: "Authentication required" },
                 { status: 401 }
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
                 { success: false, message: "Authentication required" },
                 { status: 401 }
@@ -87,6 +88,19 @@ export async function POST(request: NextRequest) {
 
         const cart = await addCartItem(user.id, validation.data);
 
+        await Promise.all([
+            logUserActivity({
+                userId: user.id,
+                action: "CART_ADD",
+                category: "CART",
+                description: `Added item to cart (qty ${validation.data.quantity})`,
+                path: "/cart",
+                request,
+                metadata: { productId: validation.data.productId, variantId: validation.data.variantId ?? null },
+            }),
+            touchLatestSessionActivity(user.id),
+        ]);
+
         return NextResponse.json(
             {
                 success: true,
@@ -104,7 +118,7 @@ export async function DELETE(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
                 { success: false, message: "Authentication required" },
                 { status: 401 }

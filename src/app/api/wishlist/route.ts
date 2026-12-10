@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
 import { getAuthenticatedUser } from "@/lib/auth/auth-guard.service";
@@ -9,6 +9,7 @@ import {
   clearWishlist,
 } from "@/lib/wishlist/wishlist.service";
 import { addWishlistItemSchema } from "@/lib/wishlist/wishlist-validation.schema";
+import { logUserActivity, touchLatestSessionActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
 
-    if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+    if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Authentication required" },
         { status: 401 }
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
 
-    if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+    if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Authentication required" },
         { status: 401 }
@@ -67,6 +68,19 @@ export async function POST(request: NextRequest) {
 
     const wishlist = await addWishlistItem(user.id, validation.data);
 
+    await Promise.all([
+      logUserActivity({
+        userId: user.id,
+        action: "WISHLIST_ADD",
+        category: "WISHLIST",
+        description: "Added product to wishlist",
+        path: "/wishlist",
+        request,
+        metadata: { productId: validation.data.productId },
+      }),
+      touchLatestSessionActivity(user.id),
+    ]);
+
     return NextResponse.json(
       { success: true, message: "Product added to wishlist", wishlist },
       { status: 200 }
@@ -79,7 +93,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
 
-    if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+    if (!user || !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Authentication required" },
         { status: 401 }

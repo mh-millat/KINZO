@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 
 const orderStatusSchema = z.enum([
     "PENDING",
@@ -22,6 +22,7 @@ export const adminOrderListSchema = z.object({
     page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     search: z.string().trim().max(100).optional(),
+    view: z.enum(["ALL", "UNCONFIRMED", "CONFIRMED"]).optional(),
     status: orderStatusSchema.optional(),
     paymentStatus: z.enum(["PENDING", "PAID", "FAILED"]).optional(),
     paymentMethod: z.enum(["COD", "BKASH", "NAGAD", "ROCKET"]).optional(),

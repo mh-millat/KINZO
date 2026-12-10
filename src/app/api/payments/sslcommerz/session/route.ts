@@ -1,4 +1,4 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
@@ -7,6 +7,7 @@ import {
     createSslCommerzSession,
     SslCommerzError,
 } from "@/lib/payments/sslcommerz-session.service";
+import { logUserActivity, touchLatestSessionActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -14,10 +15,10 @@ export async function POST(request: NextRequest) {
     try {
         const user = await getAuthenticatedUser(request);
 
-        if (!user || !["MEMBER", "ADMIN"].includes(user.role)) {
+        if (user && !["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
             return NextResponse.json(
-                { success: false, message: "Authentication required" },
-                { status: 401 }
+                { success: false, message: "Access denied" },
+                { status: 403 }
             );
         }
 
@@ -50,8 +51,23 @@ export async function POST(request: NextRequest) {
 
         const session = await createSslCommerzSession(
             body.orderId,
-            user.id
+            user?.id ?? null
         );
+
+        if (user) {
+            await Promise.all([
+                logUserActivity({
+                    userId: user.id,
+                    action: "PAYMENT_SESSION_CREATED",
+                    category: "PAYMENT",
+                    description: "Initiated SSLCommerz online payment session",
+                    path: "/cart",
+                    request,
+                    metadata: { orderId: body.orderId },
+                }),
+                touchLatestSessionActivity(user.id),
+            ]);
+        }
 
         return NextResponse.json({
             success: true,

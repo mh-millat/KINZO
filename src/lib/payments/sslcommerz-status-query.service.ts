@@ -9,7 +9,7 @@ import { getSslCommerzConfig } from "./sslcommerz.config";
 type PaymentDocument = Document & {
     _id: ObjectId;
     orderId: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     provider: string;
     providerReference?: string | null;
     transactionId?: string | null;
@@ -20,7 +20,7 @@ type PaymentDocument = Document & {
 
 type OrderDocument = Document & {
     _id: ObjectId;
-    userId: ObjectId;
+    userId: ObjectId | null;
     orderNumber: string;
     totalMinor: number;
     currency: string;
@@ -233,13 +233,17 @@ export async function querySslCommerzTransactionStatus(
     let bankTransactionId: string | null = null;
     let validationId: string | null = null;
 
+    const expectedValueB = payment.userId
+        ? payment.userId.toString()
+        : "guest";
+
     for (const attempt of elements) {
         if (
             attempt.tran_id !== transactionId ||
             !attempt.amount ||
             attempt.currency_type !== "BDT" ||
             attempt.value_a !== order._id.toString() ||
-            attempt.value_b !== payment.userId.toString()
+            attempt.value_b !== expectedValueB
         ) {
             throw new SslCommerzStatusQueryError(
                 "Gateway transaction details do not match the order"
@@ -292,7 +296,7 @@ export async function querySslCommerzTransactionStatus(
         paymentId: payment._id.toString(),
         orderId: order._id.toString(),
         orderNumber: order.orderNumber,
-        userId: payment.userId.toString(),
+        userId: expectedValueB,
         sessionKey,
         transactionId,
         amountMinor: payment.amountMinor,

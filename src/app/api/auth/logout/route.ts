@@ -1,10 +1,11 @@
-﻿
+
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 
 import { getCollection } from "@/lib/database";
 import { hashRefreshToken } from "@/lib/auth/auth-session.service";
 import { env } from "@/lib/config/env";
+import { logUserActivity } from "@/lib/activity/user-activity.service";
 
 export const runtime = "nodejs";
 
@@ -15,10 +16,15 @@ export async function POST(request: NextRequest) {
     if (refreshToken) {
       const sessions = await getCollection("sessions");
       const now = new Date();
+      const tokenHash = hashRefreshToken(refreshToken);
+      const existingSession = await sessions.findOne(
+        { refreshTokenHash: tokenHash },
+        { projection: { userId: 1 } },
+      );
 
       await sessions.updateOne(
         {
-          refreshTokenHash: hashRefreshToken(refreshToken),
+          refreshTokenHash: tokenHash,
         },
         {
           $set: {
@@ -27,6 +33,17 @@ export async function POST(request: NextRequest) {
           },
         }
       );
+
+      if (existingSession?.userId) {
+        await logUserActivity({
+          userId: String(existingSession.userId),
+          action: "LOGOUT",
+          category: "AUTH",
+          description: "Signed out of current device",
+          path: "/logout",
+          request,
+        });
+      }
     }
 
     const response = NextResponse.json(

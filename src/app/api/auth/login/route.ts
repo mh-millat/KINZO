@@ -14,6 +14,14 @@ import {
 import { db } from "@/prisma/db";
 import { env } from "@/lib/config/env";
 import { enforceRateLimit } from "@/lib/security/rate-limit.service";
+import {
+  extractClientIp,
+  logUserActivity,
+  parseUserAgent,
+  resolveIpLocation,
+} from "@/lib/activity/user-activity.service";
+import { getCollection } from "@/lib/database";
+import { ObjectId } from "mongodb";
 
 export const runtime = "nodejs";
 
@@ -79,14 +87,42 @@ export async function POST(request: NextRequest) {
     const refreshToken = generateRefreshToken();
     const refreshTokenHash = hashRefreshToken(refreshToken);
     const expiresAt = getRefreshTokenExpiry();
+    const now = new Date();
+    const ipAddress = extractClientIp(request);
+    const userAgent = request.headers.get("user-agent") || null;
+    const device = parseUserAgent(userAgent);
+    const location = await resolveIpLocation(ipAddress, request.headers);
 
     await db.orm.sessions.create({
       userId: user.id,
       tokenVersion: user.tokenVersion,
       refreshTokenHash,
       expiresAt,
-      ipAddress: null,
-      userAgent: request.headers.get("user-agent") || null,
+      ipAddress,
+      country: location.country,
+      city: location.city,
+      region: location.region,
+      locationSource: location.source,
+      userAgent,
+      deviceType: device.deviceType,
+      browser: device.browser,
+      os: device.os,
+      lastActiveAt: now,
+    });
+
+    const usersCollection = await getCollection("users");
+    await usersCollection.updateOne(
+      { _id: new ObjectId(user.id) },
+      { $set: { lastLoginAt: now, updatedAt: now } },
+    );
+
+    await logUserActivity({
+      userId: user.id,
+      action: "LOGIN",
+      category: "AUTH",
+      description: `Signed in from ${location.display} (${device.summary})`,
+      path: "/login",
+      request,
     });
 
     const accessToken = await createAccessToken({

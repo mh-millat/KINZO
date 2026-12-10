@@ -81,12 +81,38 @@ model Session {
   expiresAt        DateTime
   revokedAt        DateTime?
   ipAddress        String?
+  country          String?
+  city             String?
+  region           String?
+  locationSource   String?
   userAgent        String?
+  deviceType       String?
+  browser          String?
+  os               String?
+  lastActiveAt     DateTime?
   createdAt        temporal.CreatedAt
   updatedAt        temporal.UpdatedAt
 
   @@index([userId, expiresAt])
   @@map("sessions")
+}
+
+model UserActivity {
+  id          ObjectId           @id @map("_id")
+  userId      ObjectId
+  action      String
+  category    String
+  description String
+  path        String?
+  ipAddress   String?
+  location    String?
+  device      String?
+  metadata    Json?
+  createdAt   temporal.CreatedAt
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("user_activities")
 }
 
 // ==========================================
@@ -291,9 +317,12 @@ model WishlistItem {
 model Order {
   id                      ObjectId           @id @map("_id")
   orderNumber             String             @unique
-  userId                  ObjectId
+  userId                  ObjectId?
+  guestEmail              String?
+  guestPhone              String?
   status                  String
   paymentStatus           String
+  paymentMethod           String
   subtotalMinor           Int
   discountMinor           Int
   shippingChargeMinor     Int
@@ -308,6 +337,7 @@ model Order {
   customerNote            String?
   adminNote               String?
   placedAt                DateTime
+  confirmedAt             DateTime?
   deliveredAt             DateTime?
   cancelledAt             DateTime?
   createdAt               temporal.CreatedAt
@@ -345,7 +375,7 @@ model OrderItem {
 model Payment {
   id                ObjectId           @id @map("_id")
   orderId           ObjectId
-  userId            ObjectId
+  userId            ObjectId?
   provider          String
   paymentMethod     String
   transactionId     String?
@@ -434,7 +464,7 @@ model Coupon {
 model CouponUsage {
   id        ObjectId @id @map("_id")
   couponId  ObjectId
-  userId    ObjectId
+  userId    ObjectId?
   orderId   ObjectId @unique
   createdAt temporal.CreatedAt
 
