@@ -1,21 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  Eye,
-  Package,
-  RefreshCw,
-  Search,
-  ShoppingBag,
-  Truck,
-  X,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Eye, Package, Search, ShoppingBag, Truck, X, XCircle } from "lucide-react";
 import { showConfirm, showErrorToast, showSuccess } from "@/lib/sweetalert";
 
 type OrderStatus =
@@ -332,7 +320,7 @@ export default function AdminOrdersBoard({
             disabled={loading || refreshing}
             className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-medium transition hover:bg-muted disabled:opacity-50"
           >
-            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
+
             Refresh
           </button>
         </div>
@@ -418,11 +406,8 @@ export default function AdminOrdersBoard({
           </div>
         )}
 
-        {loading ? (
-          <div className="flex min-h-56 flex-col items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-            <RefreshCw size={22} className="animate-spin" />
-            <span>Loading orders...</span>
-          </div>
+        {loading && orders.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : orders.length === 0 ? (
           <div className="flex min-h-56 flex-col items-center justify-center p-8 text-center">
             <ShoppingBag size={28} className="text-muted-foreground" />

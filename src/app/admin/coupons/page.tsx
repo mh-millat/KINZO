@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type Coupon = {
@@ -276,7 +277,7 @@ export default function AdminCouponsPage() {
             disabled={loading}
             className={`${buttonClass} border border-border bg-background text-foreground hover:bg-muted`}
           >
-            {loading ? "Refreshing..." : "Refresh"}
+            {"Refresh"}
           </button>
         </div>
 
@@ -304,10 +305,8 @@ export default function AdminCouponsPage() {
           </select>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-muted-foreground">
-            Loading coupons...
-          </div>
+        {loading && coupons.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : filteredCoupons.length === 0 ? (
           <div className="p-12 text-center">
             <p className="font-medium text-foreground">No coupons found</p>
@@ -396,9 +395,7 @@ export default function AdminCouponsPage() {
                               onClick={() => void toggleStatus(coupon)}
                               className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                             >
-                              {actionId === coupon._id
-                                ? "Please wait..."
-                                : coupon.isActive ? "Deactivate" : "Activate"}
+                              {coupon.isActive ? "Deactivate" : "Activate"}
                             </button>
                           </div>
                         </td>
@@ -455,9 +452,7 @@ export default function AdminCouponsPage() {
                         onClick={() => void toggleStatus(coupon)}
                         className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50"
                       >
-                        {actionId === coupon._id
-                          ? "Please wait..."
-                          : coupon.isActive ? "Deactivate" : "Activate"}
+                        {coupon.isActive ? "Deactivate" : "Activate"}
                       </button>
                     </div>
                   </div>

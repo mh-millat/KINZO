@@ -8,85 +8,29 @@
 //   className?: string;
 // }) {
 //   return (
-//     <span className={`inline-flex shrink-0 items-center ${className}`}>
-//       {/* <Image
-//         src="/images/kinzo-logo.png"
-//         alt="KINZO"
-//         width={32}
-//         height={32}
-//         priority
-//         unoptimized
-//         className="h-7 w-auto object-contain sm:h-8"
-//       /> */}
-//       <Image
-//         src="/images/kinzo-logo.png"
-//         alt="KINZO"
-//         width={32}
-//         height={32}
-//         priority
-//         unoptimized
-//         className="h-12 w-auto object-contain sm:h-14"
-//       />
-//       {!compact && (
-//         <span className="flex flex-col leading-none">
-//           <span className="text-sm font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] sm:text-base">
-//             KINZO
-//           </span>
-//           {/* <span className="hidden text-[6px] font-medium tracking-widest text-muted-foreground sm:block">
-//             SHOP SMART.
-//             LIVE BETTER.
-//           </span> */}
-//         </span>
-//       )}
-//     </span>
-//   );
-// }
-
-
-
-// import Image from "next/image";
-
-// export default function KinzoLogo({
-//   compact = false,
-//   className = "",
-// }: {
-//   compact?: boolean;
-//   className?: string;
-// }) {
-//   return (
 //     <span
-//       className={`inline-flex shrink-0 flex-row items-center py-0.5 ${className}`}
+//       className={`inline-flex shrink-0 flex-row items-center ${className}`}
 //     >
-//       {/* Mobile / Compact: Shopping Bag/Cart Icon */}
 //       <Image
-//         src="/images/kinzo-logo.png"
+//         src="/images/kinzo-icon.png"
 //         alt="KINZO"
-//         width={56}
-//         height={56}
-//         priority
-//         unoptimized
-//         className={`h-10 w-auto shrink-0 object-contain p-1 ${
-//           compact ? "block" : "block md:hidden"
-//         }`}
+//         width={220}
+//         height={72}
+//         sizes="220px"
+//         loading="eager"
+//         className={`w-auto shrink-0 object-contain origin-left transition-all duration-200 ${compact
+//             ? "h-8 sm:h-9 md:h-10"
+//             : "h-10 sm:h-11 md:h-12 lg:h-12 scale-110"
+//           }`}
 //       />
-
-//       {/* Desktop: KINZO Wordmark */}
-//       {!compact && (
-//         <Image
-//           src="/images/Dextop Logo2.png"
-//           alt="KINZO"
-//           width={220}
-//           height={72}
-//           priority
-//           unoptimized
-//           className="hidden h-10 w-auto shrink-0 object-contain transition-all duration-200 dark:brightness-110 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.28)] md:block md:h-11 lg:h-12"
-//         />
-//       )}
 //     </span>
 //   );
 // }
 
 
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 
 export default function KinzoLogo({
@@ -96,21 +40,34 @@ export default function KinzoLogo({
   compact?: boolean;
   className?: string;
 }) {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center text-base font-extrabold tracking-wide text-white sm:text-lg ${className}`}
+      >
+        KINZO
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`inline-flex shrink-0 flex-row items-center py-0.5 ${className}`}
+      className={`inline-flex h-11 shrink-0 items-center overflow-visible sm:h-12 md:h-13 ${className}`}
     >
       <Image
-        src="/images/Dextop Logo2.png"
+        src="/images/kinzo-icon.png"
         alt="KINZO"
         width={220}
         height={72}
-        priority
-        unoptimized
-        className={`w-auto p-1 shrink-0 object-contain transition-all duration-200 dark:brightness-110 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.28)] ${
+        sizes="220px"
+        loading="eager"
+        onError={() => setImgError(true)}
+        className={`w-auto shrink-0 object-contain object-left transition-transform duration-200 ${
           compact
-            ? "h-7 sm:h-8 md:h-9"
-            : "h-7 sm:h-9 md:h-11 lg:h-12"
+            ? "h-9 sm:h-10 md:h-11 scale-110"
+            : "h-10 sm:h-11 md:h-12 scale-125"
         }`}
       />
     </span>

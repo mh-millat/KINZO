@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Layers } from "lucide-react";
 import { getActiveCategories } from "@/lib/category/category.service";
 import { MotionFadeIn } from "@/components/shared/motion-primitives";
+import CategoryThumbnail from "@/components/store/category-thumbnail";
 
 type Category = {
   _id: string;
@@ -16,7 +16,7 @@ export default async function CategoriesPage() {
   const categories = (await getActiveCategories()) as Category[];
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl px-4 py-6 text-foreground sm:px-6">
+    <div className="mx-auto min-h-screen w-full max-w-[1680px] overflow-x-clip px-3 py-6 text-foreground sm:px-5 lg:px-6">
       <nav aria-label="Breadcrumb" className="mb-4 text-[11px] text-muted-foreground">
         <Link href="/" className="transition hover:text-primary">
           Home
@@ -53,27 +53,18 @@ export default async function CategoriesPage() {
           </Link>
         </section>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="min-w-0 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {categories.map((category) => (
             <Link
               key={category._id}
               href={`/categories/${encodeURIComponent(category.slug)}`}
-              className="glass-card group flex flex-col overflow-hidden rounded-xl p-2.5 text-center hover:-translate-y-0.5"
+              className="glass-card group flex min-w-0 flex-col overflow-hidden rounded-xl p-2.5 text-center hover:-translate-y-0.5"
             >
-              <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted/60">
-                {category.imageUrl ? (
-                  <img
-                    src={category.imageUrl}
-                    alt={category.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-primary/70">
-                    <Layers size={24} />
-                  </div>
-                )}
-              </div>
+              <CategoryThumbnail
+                src={category.imageUrl}
+                alt={category.name}
+                className="aspect-square w-full rounded-lg transition-transform duration-300 group-hover:scale-105"
+              />
               <h2 className="mt-2 line-clamp-1 text-xs font-semibold text-foreground">
                 {category.name}
               </h2>

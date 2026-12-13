@@ -1,17 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  ExternalLink,
-  MapPin,
-  Package,
-  RefreshCw,
-  Truck,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, Package, Truck, UserRound } from "lucide-react";
 import {
   showConfirm,
   showErrorToast,
@@ -349,10 +342,7 @@ export default function AdminOrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-80 flex-col items-center justify-center gap-3">
-        <RefreshCw size={25} className="animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Loading order details...</p>
-      </div>
+      <ArrivalCards layout="panels" count={3} />
     );
   }
 
@@ -414,7 +404,7 @@ export default function AdminOrderDetailsPage() {
             disabled={refreshing || saving}
             className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
-            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+
             Refresh
           </button>
         </div>

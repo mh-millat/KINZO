@@ -4,6 +4,7 @@ import { ObjectId, type Document } from "mongodb";
 import { getCollection, runMongoTransaction } from "@/lib/database";
 import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
 import {
+    getCachedStorefrontData,
     invalidateStorefrontCache,
     STOREFRONT_CACHE_KEYS,
 } from "@/lib/cache/storefront-cache.service";
@@ -152,12 +153,18 @@ export async function getCategories() {
 }
 
 export async function getActiveCategories() {
-    const categories = await getCollection<CategoryDocument>("categories");
-    const result = await categories
-        .find({ isActive: true })
-        .sort({ sortOrder: 1, name: 1 })
-        .toArray();
-    return result.map(serializeCategory);
+    return getCachedStorefrontData(
+        STOREFRONT_CACHE_KEYS.CATEGORIES,
+        60,
+        async () => {
+            const categories = await getCollection<CategoryDocument>("categories");
+            const result = await categories
+                .find({ isActive: true })
+                .sort({ sortOrder: 1, name: 1 })
+                .toArray();
+            return result.map(serializeCategory);
+        },
+    );
 }
 
 export async function updateCategory(
@@ -190,7 +197,7 @@ export async function updateCategory(
     }
 
     try {
-        return await runMongoTransaction(async (session) => {
+        const updatedCategory = await runMongoTransaction(async (session) => {
             const categories = await getCollection<CategoryDocument>("categories");
 
             const categoryLock = await categories.updateOne(
@@ -292,6 +299,8 @@ export async function updateCategory(
             const updatedDoc = serializeCategory(updated);
             return updatedDoc;
         });
+        await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.CATEGORIES);
+        return updatedCategory;
     } catch (error) {
         if (error instanceof CategoryError) throw error;
         if (isDuplicateKeyError(error)) {
@@ -367,6 +376,8 @@ export async function deleteCategory(
             session,
         });
     });
+
+    await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.CATEGORIES);
 
     return { id: categoryId };
 }

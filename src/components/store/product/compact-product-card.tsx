@@ -1,10 +1,7 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Heart, Package } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
-import { useStorefrontState } from "@/components/providers/storefront-state-provider";
+import { Package } from "lucide-react";
+import StorefrontImage from "@/components/store/storefront-image";
+import CompactProductCardActions from "./compact-product-card-actions";
 
 export type CompactProductCardData = {
   id: string;
@@ -28,138 +25,56 @@ function formatPrice(priceMinor: number) {
 
 export default function CompactProductCard({
   product,
+  imageLoading = "lazy",
+  imageFetchPriority,
 }: {
   product: CompactProductCardData;
+  imageLoading?: "eager" | "lazy";
+  imageFetchPriority?: "high" | "low" | "auto";
 }) {
-  const router = useRouter();
-  const { wishlistIds, optimisticAddToCart, optimisticToggleWishlist } =
-    useStorefrontState();
-
   if (product.priceMinor === null) return null;
 
-  const wishlisted = wishlistIds.has(product.id);
-  const discountPercent =
-    product.comparePriceMinor !== null && product.comparePriceMinor > product.priceMinor
-      ? Math.round(
-          ((product.comparePriceMinor - product.priceMinor) / product.comparePriceMinor) * 100,
-        )
-      : 0;
-
-  function handleWishlist(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    void optimisticToggleWishlist(product.id);
-  }
-
-  async function handleBuyNow(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (product.hasVariants) {
-      router.push(`/products/${encodeURIComponent(product.slug)}`);
-      return;
-    }
-
-    if (!product.inStock) return;
-
-    const added = await optimisticAddToCart({
-      productId: product.id,
-      quantity: 1,
-      unitPriceMinor: product.priceMinor!,
-      productNameSnapshot: product.name,
-      imageSnapshot: product.imageUrl,
-      availableQty: 10,
-    });
-
-    if (added) {
-      router.push("/cart");
-    }
-  }
-
   return (
-    <MotionConfig reducedMotion="user">
-      <motion.article
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.98 }}
-        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-        className="glass-card group relative flex flex-col overflow-hidden rounded-2xl"
+    <article className="kinzo-product-card glass-card group relative flex min-w-0 w-full flex-col overflow-hidden rounded-2xl">
+      <Link
+        href={`/products/${encodeURIComponent(product.slug)}`}
+        className="flex min-w-0 flex-1 flex-col"
       >
-        <Link
-          href={`/products/${encodeURIComponent(product.slug)}`}
-          className="flex flex-1 flex-col"
-        >
-          <div className="relative aspect-square w-full overflow-hidden bg-muted/60">
-            {product.imageUrl ? (
-              <img
-                src={product.imageUrl}
-                alt={product.imageAlt}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                <Package size={24} />
-              </div>
-            )}
-
-            {discountPercent > 0 && (
-              <span className="absolute left-2 top-2 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground shadow-sm">
-                -{discountPercent}%
-              </span>
-            )}
-
-            {!product.inStock && (
-              <span className="absolute right-2 top-2 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
-                Sold out
-              </span>
-            )}
-
-            <div className="absolute bottom-2 right-2 flex items-center">
-              <button
-                type="button"
-                aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
-                onClick={handleWishlist}
-                className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition active:scale-90 ${
-                  wishlisted
-                    ? "bg-secondary text-secondary-foreground"
-                    : "bg-background/75 text-foreground hover:bg-secondary hover:text-secondary-foreground"
-                }`}
-              >
-                <Heart size={13} className={wishlisted ? "fill-current" : ""} />
-              </button>
+        <div className="relative aspect-square w-full overflow-hidden bg-muted/60">
+          {product.imageUrl ? (
+            <StorefrontImage
+              src={product.imageUrl}
+              alt={product.imageAlt}
+              sizes="(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, (max-width: 1279px) 20vw, 16vw"
+              loading={imageLoading}
+              fetchPriority={imageFetchPriority}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted-foreground">
+              <Package size={24} />
             </div>
+          )}
+        </div>
+
+        <div className="min-h-[68px] flex-1 px-2 pb-12 pt-2">
+          <h3 className="line-clamp-1 text-xs font-medium leading-snug text-foreground">
+            {product.name}
+          </h3>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="text-xs font-bold text-primary sm:text-sm">
+              {formatPrice(product.priceMinor)}
+            </span>
+            {product.comparePriceMinor !== null &&
+              product.comparePriceMinor > product.priceMinor && (
+                <span className="text-[10px] text-muted-foreground line-through">
+                  {formatPrice(product.comparePriceMinor)}
+                </span>
+              )}
           </div>
-
-          <div className="flex flex-1 flex-col justify-between p-2">
-            <h3 className="line-clamp-1 text-xs font-medium leading-snug text-foreground">
-              {product.name}
-            </h3>
-
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-xs font-bold text-primary sm:text-sm">
-                {formatPrice(product.priceMinor)}
-              </span>
-              {product.comparePriceMinor !== null &&
-                product.comparePriceMinor > product.priceMinor && (
-                  <span className="text-[10px] text-muted-foreground line-through">
-                    {formatPrice(product.comparePriceMinor)}
-                  </span>
-                )}
-            </div>
-
-            <div className="mt-2">
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                disabled={!product.inStock}
-                className="w-full rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-secondary hover:text-secondary-foreground disabled:opacity-40"
-              >
-                {product.inStock ? "Buy Now" : "Sold Out"}
-              </button>
-            </div>
-          </div>
-        </Link>
-      </motion.article>
-    </MotionConfig>
+        </div>
+      </Link>
+      <CompactProductCardActions product={product} />
+    </article>
   );
 }

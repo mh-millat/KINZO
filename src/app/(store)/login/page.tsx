@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import KinzoLogo from "@/components/shared/kinzo-logo";
@@ -180,7 +181,7 @@ function LoginForm() {
                             disabled={loading}
                             className="w-full rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {loading ? "Logging in..." : "Login"}
+                            {"Login"}
                         </button>
                     </form>
 
@@ -219,11 +220,7 @@ function LoginForm() {
 export default function LoginPage() {
     return (
         <Suspense
-            fallback={
-                <main className="flex min-h-screen items-center justify-center">
-                    <p className="text-xs text-muted-foreground">Loading login...</p>
-                </main>
-            }
+            fallback={<ArrivalCards layout="panels" count={1} className="mx-auto min-h-[75vh] max-w-md content-center px-4" />}
         >
             <LoginForm />
         </Suspense>

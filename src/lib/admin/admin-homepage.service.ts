@@ -2,6 +2,11 @@ import "server-only";
 
 import { ObjectId, type Document } from "mongodb";
 import { getCollection } from "@/lib/database";
+import {
+  getCachedStorefrontData,
+  invalidateStorefrontCache,
+  STOREFRONT_CACHE_KEYS,
+} from "@/lib/cache/storefront-cache.service";
 import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
 
 const MAX_TOTAL_BANNERS = 20;
@@ -71,7 +76,7 @@ export async function getAdminBannerById(id: string) {
   return toBannerResponse(banner);
 }
 
-export async function getActiveHomepageBanners() {
+async function loadActiveHomepageBanners() {
   const collection = await getCollection<HomepageBanner>("store_banners");
   const banners = await collection
     .find({ isActive: true })
@@ -80,6 +85,14 @@ export async function getActiveHomepageBanners() {
     .toArray();
 
   return banners.map(toBannerResponse);
+}
+
+export async function getActiveHomepageBanners() {
+  return getCachedStorefrontData(
+    STOREFRONT_CACHE_KEYS.BANNERS,
+    20,
+    loadActiveHomepageBanners,
+  );
 }
 
 export async function createHomepageBanner(
@@ -106,6 +119,7 @@ export async function createHomepageBanner(
   };
 
   await collection.insertOne(banner);
+  await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.BANNERS);
 
   if (audit) {
     await writeAdminAuditLog({
@@ -145,6 +159,7 @@ export async function updateHomepageBanner(
   if (!result) {
     throw new HomepageManagementError("Banner not found.", 404);
   }
+  await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.BANNERS);
 
   if (audit) {
     await writeAdminAuditLog({
@@ -179,6 +194,7 @@ export async function deleteHomepageBanner(
   if (!deleted) {
     throw new HomepageManagementError("Banner not found.", 404);
   }
+  await invalidateStorefrontCache(STOREFRONT_CACHE_KEYS.BANNERS);
 
   if (audit) {
     await writeAdminAuditLog({
@@ -239,6 +255,7 @@ export async function saveTopSellingProducts(
     },
     { upsert: true },
   );
+  await invalidateStorefrontCache("kinzo:cache:storefront:top-selling");
 
   if (audit) {
     await writeAdminAuditLog({

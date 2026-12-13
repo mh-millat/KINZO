@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ImagePlus, Save, X } from "lucide-react";
 import { showError, showSuccess } from "@/lib/sweetalert";
+import ArrivalCards from "@/components/shared/arrival-cards";
 
 type Category = {
   _id: string;
@@ -523,11 +524,7 @@ const uploadedImages: {
         </div>
       )}
 
-      {loadingOptions ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Loading categories and brands...
-        </div>
-      ) : (
+      {(
         <form onSubmit={handleSubmit} className="space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
             <h2 className="font-semibold">Basic information</h2>
@@ -622,7 +619,9 @@ const uploadedImages: {
                     </option>
                   ))}
                 </select>
-                {categories.length === 0 && (
+                {loadingOptions ? (
+                  <ArrivalCards layout="compact-rows" count={2} className="mt-2" />
+                ) : categories.length === 0 && (
                   <span className="mt-1 block text-xs font-normal text-muted-foreground">
                     Create an active category before adding products.
                   </span>
@@ -655,7 +654,7 @@ const uploadedImages: {
 
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <label className="block text-sm font-medium">
-                Selling price (Ã Â§Â³) *
+                Selling price (৳ BDT) *
                 <input
                   className={inputClass}
                   type="number"
@@ -670,7 +669,7 @@ const uploadedImages: {
               </label>
 
               <label className="block text-sm font-medium">
-                Compare price (Ã Â§Â³)
+                Compare price (৳ BDT)
                 <input
                   className={inputClass}
                   type="number"
@@ -682,7 +681,7 @@ const uploadedImages: {
                   placeholder="Optional"
                 />
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Must be higher than the selling price.
+                  Optional. If provided, it must be higher than the selling price.
                 </span>
               </label>
 
@@ -853,7 +852,7 @@ const uploadedImages: {
               >
                 <ImagePlus size={26} className="text-muted-foreground" />
                 <span className="mt-2 text-sm font-medium">Select product images</span>
-                <span className="mt-1 text-xs text-muted-foreground">JPEG, PNG or WebP Ã‚Â· Up to 5 MB each</span>
+                <span className="mt-1 text-xs text-muted-foreground">JPEG, PNG or WebP · Up to 5 MB each</span>
               </button>
             )}
           </section>
@@ -962,7 +961,7 @@ const uploadedImages: {
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Save size={16} />
-              {saving ? (uploadingImages ? "Uploading images..." : "Creating product...") : "Create product"}
+              {"Create product"}
             </button>
           </div>
         </form>

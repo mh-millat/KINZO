@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import StorefrontImage from "@/components/store/storefront-image";
 import {
     ShoppingCart,
     Minus,
@@ -49,13 +51,49 @@ type ProductDetails = {
 
 export default function ProductDetailsClient({
     product,
+    focusBuy = false,
 }: {
     product: ProductDetails;
+    focusBuy?: boolean;
 }) {
+    const router = useRouter();
     const { optimisticAddToCart } = useStorefrontState();
     const [selectedVariantId, setSelectedVariantId] = useState("");
     const [quantity, setQuantity] = useState(1);
     const [activeImage, setActiveImage] = useState(0);
+    const [buyFocused, setBuyFocused] = useState(false);
+
+    useEffect(() => {
+        const focusTarget = () => {
+            if (!focusBuy && window.location.hash !== "#buy-now") return;
+            const target = document.getElementById("buy-now");
+            if (!target) return;
+            const buyButton = target.querySelector<HTMLButtonElement>("button");
+            target.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "center",
+            });
+            buyButton?.focus({ preventScroll: true });
+            setBuyFocused(true);
+            const timeout = window.setTimeout(() => setBuyFocused(false), 1800);
+            return timeout;
+        };
+
+        let timeout: number | undefined;
+        const frame = window.requestAnimationFrame(() => {
+            timeout = focusTarget();
+        });
+        const onHashChange = () => {
+            if (timeout !== undefined) window.clearTimeout(timeout);
+            timeout = focusTarget();
+        };
+        window.addEventListener("hashchange", onHashChange);
+        return () => {
+            window.cancelAnimationFrame(frame);
+            window.removeEventListener("hashchange", onHashChange);
+            if (timeout !== undefined) window.clearTimeout(timeout);
+        };
+    }, [focusBuy, product.slug]);
 
     const selectedVariant = useMemo(
         () => product.variants.find(
@@ -124,17 +162,49 @@ export default function ProductDetailsClient({
         });
     }
 
+    async function handleBuyNow() {
+        if (product.hasVariants && !selectedVariant) {
+            void showErrorToast({
+                title: "Choose an option",
+                text: "Please select a product option first.",
+            });
+            return;
+        }
+
+        if (!canAdd || quantity > availableQty) {
+            void showErrorToast({
+                title: "Currently unavailable",
+                text: "Please check the available stock.",
+            });
+            return;
+        }
+
+        const added = await optimisticAddToCart({
+            productId: product.id,
+            ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
+            quantity,
+            unitPriceMinor: currentPrice,
+            productNameSnapshot: selectedVariant
+                ? `${product.name} (${selectedVariant.name})`
+                : product.name,
+            imageSnapshot: currentImages[0]?.imageUrl ?? null,
+            availableQty,
+        });
+
+        if (added) router.push("/cart");
+    }
+
     return (
         <div className="mx-auto max-w-6xl px-4 py-6 text-foreground sm:px-6 lg:py-8">
             <nav className="mb-4 text-[11px] text-muted-foreground">
-                <a href="/" className="transition hover:text-primary">Home</a>
+                <Link href="/" className="transition hover:text-primary">Home</Link>
                 <span className="mx-1.5">/</span>
-                <a
+                <Link
                     href={`/categories/${encodeURIComponent(product.category.slug)}`}
                     className="transition hover:text-primary"
                 >
                     {product.category.name}
-                </a>
+                </Link>
                 <span className="mx-1.5">/</span>
                 <span className="text-foreground">{product.name}</span>
             </nav>
@@ -143,14 +213,13 @@ export default function ProductDetailsClient({
                 <section>
                     <div className="glass-card relative aspect-square overflow-hidden rounded-2xl">
                         {currentImages[activeImage] ? (
-                            <Image
+                            <StorefrontImage
                                 src={currentImages[activeImage].imageUrl}
                                 alt={currentImages[activeImage].altText}
-                                fill
-                                priority
                                 sizes="(max-width: 1024px) 100vw, 50vw"
+                                loading="eager"
+                                fetchPriority="high"
                                 className="object-contain p-4"
-                                unoptimized
                             />
                         ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
@@ -175,13 +244,11 @@ export default function ProductDetailsClient({
                                             : "border-border hover:border-primary/50"
                                     }`}
                                 >
-                                    <Image
+                                    <StorefrontImage
                                         src={image.imageUrl}
                                         alt={image.altText}
-                                        fill
                                         sizes="100px"
                                         className="object-contain p-1"
-                                        unoptimized
                                     />
                                 </button>
                             ))}
@@ -311,6 +378,17 @@ export default function ProductDetailsClient({
                         >
                             <ShoppingCart className="h-3.5 w-3.5" />
                             Add to Cart
+                        </button>
+                    </div>
+
+                    <div id="buy-now" className={`mt-3 rounded-xl transition-shadow motion-reduce:transition-none ${buyFocused ? "ring-2 ring-[#4F46E5] ring-offset-2 ring-offset-white shadow-[0_0_0_6px_rgba(234,88,12,0.12)]" : ""}`}>
+                        <button
+                            type="button"
+                            onClick={() => void handleBuyNow()}
+                            disabled={!product.inStock}
+                            className="min-h-11 w-full rounded-xl bg-[#1E1B4B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#4F46E5] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none motion-reduce:transition-none"
+                        >
+                            Buy Now
                         </button>
                     </div>
 

@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import StorefrontImage from "@/components/store/storefront-image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, Package, ShoppingBag, Trash2, ArrowRight, RefreshCw } from "lucide-react";
+import { Minus, Plus, Package, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
 import { showConfirm, showErrorToast, showSuccess } from "@/lib/sweetalert";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import {
   clearGuestCartItems,
   readGuestCartItems,
@@ -106,9 +107,6 @@ export default function CartPageClient() {
   });
 
   const loadCart = useCallback(async () => {
-    setLoading(true);
-    setPageError("");
-
     try {
       const response = await fetch("/api/cart", {
         method: "GET",
@@ -178,7 +176,7 @@ export default function CartPageClient() {
   }, []);
 
   useEffect(() => {
-    void loadCart();
+    void Promise.resolve().then(loadCart);
   }, [loadCart]);
 
   useEffect(() => {
@@ -260,6 +258,7 @@ export default function CartPageClient() {
     const previousCart = cart;
     const optimisticItems = cart.items.filter((current) => current._id !== item._id);
     setCart(recalculateCart(optimisticItems));
+    setBusyId(item._id);
 
     try {
       const response = await fetch(`/api/cart/items/${encodeURIComponent(item._id)}`, {
@@ -286,6 +285,8 @@ export default function CartPageClient() {
         title: "Could not remove item",
         text: error instanceof Error ? error.message : "Please try again.",
       });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -309,6 +310,7 @@ export default function CartPageClient() {
 
     const previousCart = cart;
     setCart(recalculateCart([]));
+    setClearing(true);
     try {
       const response = await fetch("/api/cart", {
         method: "DELETE",
@@ -334,16 +336,15 @@ export default function CartPageClient() {
         title: "Could not clear cart",
         text: error instanceof Error ? error.message : "Please try again.",
       });
+    } finally {
+      setClearing(false);
     }
   };
 
   if (loading) {
     return (
       <main className="mx-auto min-h-[50vh] max-w-6xl px-4 py-16">
-        <div className="flex items-center justify-center gap-3 text-muted-foreground">
-          <RefreshCw className="h-5 w-5 animate-spin" />
-          Loading your cart...
-        </div>
+        <ArrivalCards layout="cart-rows" count={3} />
       </main>
     );
   }
@@ -355,10 +356,14 @@ export default function CartPageClient() {
         <p className="mt-2 text-sm text-muted-foreground">{pageError}</p>
         <button
           type="button"
-          onClick={() => void loadCart()}
+          onClick={() => {
+            setPageError("");
+            setLoading(true);
+            void loadCart();
+          }}
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"
         >
-          <RefreshCw className="h-4 w-4" /> Try again
+           Try again
         </button>
       </main>
     );
@@ -456,7 +461,7 @@ export default function CartPageClient() {
             className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-secondary disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            {clearing ? "Clearing..." : "Clear cart"}
+            {"Clear cart"}
           </button>
         )}
       </div>
@@ -490,11 +495,9 @@ export default function CartPageClient() {
                 >
                   <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
                     {item.imageSnapshot ? (
-                      <Image
+                      <StorefrontImage
                         src={item.imageSnapshot}
                         alt={item.productNameSnapshot}
-                        fill
-                        unoptimized
                         sizes="64px"
                         className="object-cover"
                       />
@@ -678,12 +681,10 @@ export default function CartPageClient() {
               </div>
 
               <button type="submit" disabled={submitting || loading || clearing || !!busyId || !cart?.availableItemsCount || !!cart?.unavailableItemsCount} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
-                {submitting
-                  ? "Processing..."
-                  : paymentMethod === "SSLCOMMERZ"
+                {paymentMethod === "SSLCOMMERZ"
                     ? "Proceed to SSLCommerz Payment"
                     : "Place order (COD)"}
-                {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </form>
             <Link

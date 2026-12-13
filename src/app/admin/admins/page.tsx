@@ -1,18 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  ShieldMinus,
-  ShieldPlus,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search, ShieldCheck, ShieldMinus, ShieldPlus, Users } from "lucide-react";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type AdminRow = {
@@ -246,7 +237,7 @@ export default function AdminManagementPage() {
           disabled={refreshing || loading}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium transition hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+
           Refresh
         </button>
       </div>
@@ -313,10 +304,8 @@ export default function AdminManagementPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground">
-            Loading administrators...
-          </div>
+        {loading && admins.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : admins.length === 0 ? (
           <div className="flex min-h-48 flex-col items-center justify-center px-4 text-center">
             <ShieldCheck className="h-9 w-9 text-muted-foreground/50" />
@@ -368,7 +357,7 @@ export default function AdminManagementPage() {
                     className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-red-500/30 px-3 text-sm font-medium text-red-600 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ShieldMinus className="h-4 w-4" />
-                    {busyId === admin.id ? "Updating..." : "Remove admin"}
+                    {"Remove admin"}
                   </button>
                 </div>
               ))}
@@ -414,8 +403,8 @@ export default function AdminManagementPage() {
           </div>
           <span className="text-sm text-muted-foreground">{members.length} loaded</span>
         </div>
-        {membersLoading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Loading members...</div>
+        {membersLoading && members.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={3} />
         ) : members.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">No members found.</div>
         ) : (
@@ -434,7 +423,7 @@ export default function AdminManagementPage() {
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-primary/30 px-3 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-40"
                 >
                   <ShieldPlus className="h-4 w-4" />
-                  {memberBusyId === member.id ? "Updating..." : "Promote to Admin"}
+                  {"Promote to Admin"}
                 </button>
               </div>
             ))}

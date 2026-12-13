@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import {
-  ImagePlus, Pencil, Trash2, RefreshCw, Save, X,
-  ChevronUp, ChevronDown, Star, Upload,
-} from "lucide-react";
+import ArrivalCards from "@/components/shared/arrival-cards";
+import { ImagePlus, Pencil, Trash2, Save, X, ChevronUp, ChevronDown, Star, Upload } from "lucide-react";
 import {
   showConfirm, showErrorToast, showSuccess,
 } from "@/lib/sweetalert";
@@ -347,16 +345,12 @@ export default function AdminHomepagePage() {
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+
           Refresh
         </button>
       </div>
 
-      {loading ? (
-        <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-          Loading homepage settings...
-        </div>
-      ) : (
+      {(
         <>
           <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -511,7 +505,7 @@ export default function AdminHomepagePage() {
                     className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                     <Save size={16} />
-                    {savingBanner ? "Saving..." : editingId ? "Save changes" : "Create banner"}
+                    {editingId ? "Save changes" : "Create banner"}
                   </button>
                   <button
                     type="button"
@@ -525,7 +519,9 @@ export default function AdminHomepagePage() {
               </form>
             )}
 
-            {banners.length === 0 ? (
+            {loading && banners.length === 0 ? (
+              <ArrivalCards layout="banners" count={2} />
+            ) : banners.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
                 <ImagePlus size={28} className="mx-auto text-muted-foreground" />
                 <p className="mt-3 font-medium">No banners yet</p>
@@ -617,7 +613,7 @@ export default function AdminHomepagePage() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 <Save size={16} />
-                {savingTop ? "Saving..." : "Save selection"}
+                {"Save selection"}
               </button>
             </div>
 
@@ -629,7 +625,9 @@ export default function AdminHomepagePage() {
                 </span>
               </div>
 
-              {selectedProducts.length === 0 ? (
+              {loading && selectedProducts.length === 0 ? (
+                <ArrivalCards layout="compact-rows" count={3} className="mt-3" />
+              ) : selectedProducts.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   No Top Selling products selected yet.
                 </p>

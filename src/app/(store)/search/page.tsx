@@ -24,7 +24,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     : { products: [], pagination: null };
 
   return (
-    <main className="mx-auto w-full max-w-[1680px] px-3 py-6 sm:px-5 lg:px-6">
+    <main className="mx-auto w-full max-w-[1680px] overflow-x-clip px-3 py-6 sm:px-5 lg:px-6">
       <MotionFadeIn>
         <div className="mb-6">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
@@ -65,10 +65,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         </div>
       ) : (
         <>
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {products.map((product) => (
-              <MotionStaggerItem key={product.id}>
-                <CompactProductCard product={product} />
+          <MotionStagger className="min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
+            {products.map((product, index) => (
+              <MotionStaggerItem key={product.id} className="min-w-0">
+                <CompactProductCard
+                  product={product}
+                  imageLoading={index === 0 ? "eager" : "lazy"}
+                  imageFetchPriority={index === 0 ? "high" : "auto"}
+                />
               </MotionStaggerItem>
             ))}
           </MotionStagger>

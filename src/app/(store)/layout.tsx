@@ -6,8 +6,9 @@ import StoreFooter from "@/components/store/footer/store-footer";
 import ActivityTracker from "@/components/store/activity-tracker";
 import { StorefrontStateProvider } from "@/components/providers/storefront-state-provider";
 import { getAuthenticatedUser, hasAdminAccess } from "@/lib/auth/auth-guard.service";
-import { getCart } from "@/lib/cart/cart.service";
-import { getWishlist } from "@/lib/wishlist/wishlist.service";
+import { getCartItemCount } from "@/lib/cart/cart.service";
+import { getWishlistProductIds } from "@/lib/wishlist/wishlist.service";
+import DeferredKinzoBotWidget from "@/components/store/deferred-kinzobot-widget";
 
 export default async function StoreLayout({
   children,
@@ -27,12 +28,10 @@ export default async function StoreLayout({
   let initialWishlistIds: string[] = [];
 
   if (user && ["MEMBER", "ADMIN", "OWNER"].includes(user.role)) {
-    const [cart, wishlist] = await Promise.all([
-      getCart(user.id).catch(() => null),
-      getWishlist(user.id).catch(() => null),
+    [initialCartCount, initialWishlistIds] = await Promise.all([
+      getCartItemCount(user.id).catch(() => 0),
+      getWishlistProductIds(user.id).catch(() => []),
     ]);
-    initialCartCount = cart?.totalItems ?? 0;
-    initialWishlistIds = wishlist?.items.map((item) => item.productId) ?? [];
   }
 
   return (
@@ -53,6 +52,7 @@ export default async function StoreLayout({
         <main className="pb-20 md:pb-0">{children}</main>
 
         <StoreFooter />
+        <DeferredKinzoBotWidget />
       </div>
     </StorefrontStateProvider>
   );

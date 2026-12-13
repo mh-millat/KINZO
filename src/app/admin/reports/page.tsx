@@ -1,17 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  CalendarDays,
-  Download,
-  RefreshCw,
-  TrendingUp,
-  ShoppingBag,
-  CreditCard,
-  Wallet,
-  Truck,
-  Tag,
-} from "lucide-react";
+import ArrivalCards from "@/components/shared/arrival-cards";
+import { CalendarDays, Download, TrendingUp, ShoppingBag, CreditCard, Wallet, Truck, Tag } from "lucide-react";
 
 type ReportData = {
   range: { from: string; to: string };
@@ -221,7 +212,7 @@ export default function AdminSalesReportsPage() {
             disabled={loading || refreshing}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
           >
-            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+
             Refresh
           </button>
           <button
@@ -401,9 +392,7 @@ export default function AdminSalesReportsPage() {
           </p>
         </div>
 
-        {loading ? (
-          <div className="mt-6 h-40 animate-pulse rounded-xl bg-muted" />
-        ) : report?.dailyTrends.length ? (
+        {loading ? <ArrivalCards layout="compact-rows" count={4} className="mt-4" /> : report?.dailyTrends.length ? (
           <div className="mt-6 space-y-3">
             {report.dailyTrends.map((item) => (
               <div key={item._id} className="grid grid-cols-[76px_1fr_auto] items-center gap-3">
@@ -438,9 +427,7 @@ export default function AdminSalesReportsPage() {
             Based on historical paid order items.
           </p>
 
-          {loading ? (
-            <div className="mt-4 h-36 animate-pulse rounded-xl bg-muted" />
-          ) : report?.topProducts.length ? (
+          {loading ? <ArrivalCards layout="compact-rows" count={3} className="mt-3" /> : report?.topProducts.length ? (
             <div className="mt-3">
               {report.topProducts.map((product, index) => (
                 <div
@@ -479,9 +466,7 @@ export default function AdminSalesReportsPage() {
             Orders grouped by their current status.
           </p>
 
-          {loading ? (
-            <div className="mt-4 h-36 animate-pulse rounded-xl bg-muted" />
-          ) : report?.statusBreakdown.length ? (
+          {loading ? <ArrivalCards layout="compact-rows" count={3} className="mt-3" /> : report?.statusBreakdown.length ? (
             <div className="mt-3">
               {report.statusBreakdown.map((item) => (
                 <div key={item._id} className="flex items-center justify-between gap-3 border-b border-border py-3 last:border-0">
@@ -514,9 +499,7 @@ export default function AdminSalesReportsPage() {
             Payment method and payment status.
           </p>
 
-          {loading ? (
-            <div className="mt-4 h-36 animate-pulse rounded-xl bg-muted" />
-          ) : report?.paymentBreakdown.length ? (
+          {loading ? <ArrivalCards layout="compact-rows" count={3} className="mt-3" /> : report?.paymentBreakdown.length ? (
             <div className="mt-3">
               {report.paymentBreakdown.map((item) => (
                 <BreakdownRow

@@ -180,23 +180,6 @@ async function incrementExistingItem(
 export async function getCart(userId: string) {
     const cart = await getOrCreateCart(userId);
 
-    const itemsCollection =
-        await getCollection<CartItemDocument>("cart_items");
-
-    const storedItems = await itemsCollection
-        .find({ cartId: cart._id })
-        .sort({ createdAt: -1 })
-        .toArray();
-
-    const products =
-        await getCollection<ProductDocument>("products");
-
-    const variants =
-        await getCollection<VariantDocument>("product_variants");
-
-    const inventory =
-        await getCollection<InventoryDocument>("inventory");
-
     type ProductImageDocument = Document & {
         productId: ObjectId;
         variantId?: ObjectId | null;
@@ -205,8 +188,18 @@ export async function getCart(userId: string) {
         sortOrder: number;
     };
 
-    const images =
-        await getCollection<ProductImageDocument>("product_images");
+    const [itemsCollection, products, variants, inventory, images] = await Promise.all([
+        getCollection<CartItemDocument>("cart_items"),
+        getCollection<ProductDocument>("products"),
+        getCollection<VariantDocument>("product_variants"),
+        getCollection<InventoryDocument>("inventory"),
+        getCollection<ProductImageDocument>("product_images"),
+    ]);
+
+    const storedItems = await itemsCollection
+        .find({ cartId: cart._id })
+        .sort({ createdAt: -1 })
+        .toArray();
 
     const productIds = [
         ...new Map(
@@ -225,23 +218,25 @@ export async function getCart(userId: string) {
     if (productIds.length > 0) {
         [productDocs, variantDocs, inventoryDocs, imageDocs] =
             await Promise.all([
-                products.find({
-                    _id: { $in: productIds },
-                    status: "PUBLISHED",
-                }).toArray(),
+                products.find(
+                    { _id: { $in: productIds }, status: "PUBLISHED" },
+                    { projection: { _id: 1, name: 1, basePriceMinor: 1, currency: 1 } },
+                ).toArray(),
 
-                variants.find({
-                    productId: { $in: productIds },
-                }).toArray(),
+                variants.find(
+                    { productId: { $in: productIds } },
+                    { projection: { _id: 1, productId: 1, variantName: 1, priceMinor: 1, isActive: 1 } },
+                ).toArray(),
 
-                inventory.find({
-                    productId: { $in: productIds },
-                }).toArray(),
+                inventory.find(
+                    { productId: { $in: productIds } },
+                    { projection: { productId: 1, variantId: 1, availableQty: 1 } },
+                ).toArray(),
 
-                images.find({
-                    productId: { $in: productIds },
-                    isPrimary: true,
-                })
+                images.find(
+                    { productId: { $in: productIds }, isPrimary: true },
+                    { projection: { productId: 1, variantId: 1, imageUrl: 1, isPrimary: 1, sortOrder: 1 } },
+                )
                     .sort({ sortOrder: 1 })
                     .toArray(),
             ]);
@@ -465,6 +460,17 @@ export async function getCart(userId: string) {
         unavailableItemsCount,
         subtotalMinor,
     };
+}
+
+export async function getCartItemCount(userId: string): Promise<number> {
+    const cart = await getOrCreateCart(userId);
+    const items = await getCollection<CartItemDocument>("cart_items");
+    const [result] = await items.aggregate<{ totalItems: number }>([
+        { $match: { cartId: cart._id } },
+        { $group: { _id: null, totalItems: { $sum: "$quantity" } } },
+        { $project: { _id: 0, totalItems: 1 } },
+    ]).toArray();
+    return result?.totalItems ?? 0;
 }
 export async function addCartItem(
     userId: string,

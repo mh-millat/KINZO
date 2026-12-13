@@ -33,6 +33,13 @@ export async function getAuthenticatedUser(
 
   const user = await users.findOne({
     _id: new ObjectId(payload.userId),
+  }, {
+    projection: {
+      _id: 1,
+      role: 1,
+      status: 1,
+      tokenVersion: 1,
+    },
   });
 
   if (

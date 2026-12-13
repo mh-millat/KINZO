@@ -117,11 +117,7 @@ export default function AdminDeliveryPage() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-        {loading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            Loading delivery settings...
-          </p>
-        ) : (
+        {(
           <>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block space-y-2">
@@ -176,7 +172,7 @@ export default function AdminDeliveryPage() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save size={17} />
-                {saving ? "Saving..." : "Save Changes"}
+                {"Save Changes"}
               </button>
             </div>
           </>

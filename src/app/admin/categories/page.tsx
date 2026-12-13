@@ -3,6 +3,8 @@
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
+import CategoryThumbnail from "@/components/store/category-thumbnail";
 
 type Category = {
   _id: string;
@@ -11,8 +13,6 @@ type Category = {
   description?: string | null;
   imageUrl?: string | null;
   imagePublicId?: string | null;
-  bannerUrl?: string | null;
-  bannerPublicId?: string | null;
   parentId?: string | null;
   isActive: boolean;
   showInCollection?: boolean;
@@ -28,8 +28,6 @@ type CategoryForm = {
   description: string;
   imageUrl: string;
   imagePublicId: string;
-  bannerUrl: string;
-  bannerPublicId: string;
   parentId: string;
   sortOrder: string;
   isActive: boolean;
@@ -45,8 +43,6 @@ const emptyForm: CategoryForm = {
   description: "",
   imageUrl: "",
   imagePublicId: "",
-  bannerUrl: "",
-  bannerPublicId: "",
   parentId: "",
   sortOrder: "0",
   isActive: true,
@@ -79,7 +75,7 @@ export default function AdminCategoriesPage() {
   const [form, setForm] = useState<CategoryForm>(emptyForm);
   const [slugTouched, setSlugTouched] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [uploadingField, setUploadingField] = useState<"image" | "banner" | null>(null);
+  const [uploadingField, setUploadingField] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
 
   const loadCategories = useCallback(async () => {
@@ -150,8 +146,6 @@ export default function AdminCategoriesPage() {
       description: category.description ?? "",
       imageUrl: category.imageUrl ?? "",
       imagePublicId: category.imagePublicId ?? "",
-      bannerUrl: category.bannerUrl ?? "",
-      bannerPublicId: category.bannerPublicId ?? "",
       parentId: category.parentId ?? "",
       sortOrder: String(category.sortOrder ?? 0),
       isActive: category.isActive,
@@ -176,17 +170,14 @@ export default function AdminCategoriesPage() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function handleCategoryImageUpload(
-    field: "image" | "banner",
-    file: File | null,
-  ) {
+  async function handleCategoryImageUpload(file: File | null) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       await showError({ title: "Invalid image", text: "Please select a valid JPEG, PNG, or WebP image." });
       return;
     }
 
-    setUploadingField(field);
+    setUploadingField(true);
     try {
       const uploadData = new FormData();
       uploadData.append("file", file);
@@ -201,29 +192,19 @@ export default function AdminCategoriesPage() {
         throw new Error(payload?.message || "Image upload failed.");
       }
 
-      if (field === "image") {
-        setForm((current) => ({
-          ...current,
-          imageUrl: payload.data.imageUrl,
-          imagePublicId: payload.data.publicId,
-        }));
-      } else {
-        setForm((current) => ({
-          ...current,
-          bannerUrl: payload.data.imageUrl,
-          bannerPublicId: payload.data.publicId,
-        }));
-      }
-      await showSuccess({
-        title: field === "image" ? "Thumbnail uploaded" : "Banner uploaded",
-      });
+      setForm((current) => ({
+        ...current,
+        imageUrl: payload.data.imageUrl,
+        imagePublicId: payload.data.publicId,
+      }));
+      await showSuccess({ title: "Thumbnail uploaded" });
     } catch (err) {
       await showError({
         title: "Upload failed",
         text: err instanceof Error ? err.message : "Could not upload image.",
       });
     } finally {
-      setUploadingField(null);
+      setUploadingField(false);
     }
   }
 
@@ -238,8 +219,6 @@ export default function AdminCategoriesPage() {
       description: form.description.trim() || null,
       imageUrl: form.imageUrl.trim() || null,
       imagePublicId: form.imagePublicId.trim() || null,
-      bannerUrl: form.bannerUrl.trim() || null,
-      bannerPublicId: form.bannerPublicId.trim() || null,
       parentId: form.parentId || null,
       sortOrder: Number(form.sortOrder),
       isActive: form.isActive,
@@ -483,10 +462,8 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-muted-foreground">
-            Loading categories...
-          </div>
+        {loading && categories.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : filteredCategories.length === 0 ? (
           <div className="p-12 text-center">
             <p className="font-medium text-foreground">No categories found</p>
@@ -577,9 +554,7 @@ export default function AdminCategoriesPage() {
                             onClick={() => void toggleStatus(category)}
                             className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                           >
-                            {actionId === category._id
-                              ? "Please wait..."
-                              : category.isActive ? "Deactivate" : "Activate"}
+                            {category.isActive ? "Deactivate" : "Activate"}
                           </button>
                           <button
                             type="button"
@@ -774,18 +749,21 @@ export default function AdminCategoriesPage() {
                 </div>
 
                 {form.imageUrl && (
-                  <div className="h-16 w-16 overflow-hidden rounded-xl border border-border bg-muted">
-                    <img src={form.imageUrl} alt="Thumbnail preview" className="h-full w-full object-cover" />
-                  </div>
+                  <CategoryThumbnail
+                    src={form.imageUrl}
+                    alt="Thumbnail preview"
+                    className="h-16 w-16 rounded-xl border border-border"
+                    iconSize={20}
+                  />
                 )}
 
                 <input
                   type="file"
                   accept="image/*"
-                  disabled={uploadingField !== null}
+                  disabled={uploadingField}
                   onChange={(event) => {
                     const file = event.target.files?.[0] ?? null;
-                    void handleCategoryImageUpload("image", file);
+                    void handleCategoryImageUpload(file);
                     event.currentTarget.value = "";
                   }}
                   className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/25"
@@ -797,50 +775,6 @@ export default function AdminCategoriesPage() {
                   value={form.imageUrl}
                   onChange={(event) => setForm((c) => ({ ...c, imageUrl: event.target.value, imagePublicId: "" }))}
                   placeholder="Or paste HTTPS image URL (optional)"
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="category-banner" className="text-xs font-semibold text-foreground">
-                    Category Section Banner (Top Hero)
-                  </label>
-                  {form.bannerUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setForm((c) => ({ ...c, bannerUrl: "", bannerPublicId: "" }))}
-                      className="text-[11px] font-medium text-secondary hover:underline"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-
-                {form.bannerUrl && (
-                  <div className="aspect-[16/5] w-full overflow-hidden rounded-xl border border-border bg-muted">
-                    <img src={form.bannerUrl} alt="Banner preview" className="h-full w-full object-cover" />
-                  </div>
-                )}
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingField !== null}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    void handleCategoryImageUpload("banner", file);
-                    event.currentTarget.value = "";
-                  }}
-                  className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/25"
-                />
-
-                <input
-                  id="category-banner"
-                  type="url"
-                  value={form.bannerUrl}
-                  onChange={(event) => setForm((c) => ({ ...c, bannerUrl: event.target.value, bannerPublicId: "" }))}
-                  placeholder="Or paste HTTPS banner URL (optional)"
                   className={inputClass}
                 />
               </div>
@@ -967,7 +901,7 @@ export default function AdminCategoriesPage() {
                   />
                   <span>
                     <span className="block text-xs font-semibold text-foreground">Home Section</span>
-                    <span className="block text-[11px] text-muted-foreground">Show banner + row</span>
+                    <span className="block text-[11px] text-muted-foreground">Show category product row</span>
                   </span>
                 </label>
               </div>
@@ -986,7 +920,7 @@ export default function AdminCategoriesPage() {
                   disabled={saving}
                   className={`${buttonClass} bg-primary text-primary-foreground hover:opacity-90`}
                 >
-                  {saving ? "Saving..." : editing ? "Save changes" : "Create category"}
+                  {editing ? "Save changes" : "Create category"}
                 </button>
               </div>
             </form>

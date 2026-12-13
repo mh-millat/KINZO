@@ -22,10 +22,8 @@ export default async function StoreCategoryPage({
   if (!result) notFound();
 
   const { category, products, pagination } = result;
-  const customBanner = category.bannerUrl || null;
-
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1680px] px-3 py-6 text-foreground sm:px-5 lg:px-6">
+    <div className="mx-auto min-h-screen w-full max-w-[1680px] overflow-x-clip px-3 py-6 text-foreground sm:px-5 lg:px-6">
       <nav className="mb-4 text-[11px] text-muted-foreground">
         <Link href="/" className="transition hover:text-primary">
           Home
@@ -39,40 +37,26 @@ export default async function StoreCategoryPage({
       </nav>
 
       <MotionFadeIn>
-        <header className="glass-card relative isolate mb-6 flex min-h-32 items-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 via-card to-secondary/10 px-5 py-6 sm:min-h-40 sm:px-7">
-          {customBanner && (
-            <>
-              <img
-                src={customBanner}
-                alt={category.name}
-                fetchPriority="high"
-                className="absolute inset-0 -z-20 h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0D0F14]/85 via-[#0D0F14]/50 to-transparent" />
-            </>
-          )}
-
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              KINZO COLLECTION
-            </p>
-            <h1 className={`mt-1 text-xl font-bold tracking-tight sm:text-2xl ${customBanner ? "text-white" : "text-foreground"}`}>
-              {category.name}
-            </h1>
-            <p className={`mt-1 text-xs ${customBanner ? "text-white/80" : "text-muted-foreground"}`}>
-              {pagination.totalProducts}{" "}
-              {pagination.totalProducts === 1 ? "product" : "products"} available
-            </p>
-          </div>
+        <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            {category.name}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {pagination.totalProducts} {pagination.totalProducts === 1 ? "product" : "products"} available
+          </p>
         </header>
       </MotionFadeIn>
 
       {products.length > 0 ? (
         <>
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {products.map((product) => (
-              <MotionStaggerItem key={product.id}>
-                <CompactProductCard product={product} />
+          <MotionStagger className="min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
+            {products.map((product, index) => (
+              <MotionStaggerItem key={product.id} className="min-w-0">
+                <CompactProductCard
+                  product={product}
+                  imageLoading={index === 0 ? "eager" : "lazy"}
+                  imageFetchPriority={index === 0 ? "high" : "auto"}
+                />
               </MotionStaggerItem>
             ))}
           </MotionStagger>

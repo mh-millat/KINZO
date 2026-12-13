@@ -1,19 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  Boxes,
-  History,
-  Loader2,
-  Package,
-  Plus,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import ArrivalCards from "@/components/shared/arrival-cards";
+import { Activity, AlertTriangle, Boxes, History, Package, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { showErrorToast, showSuccess } from "@/lib/sweetalert";
 
 type InventoryItem = {
@@ -293,7 +282,7 @@ export default function InventoryPage() {
           disabled={loading || refreshing}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+
           Refresh
         </button>
       </div>
@@ -367,10 +356,8 @@ export default function InventoryPage() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 size={18} className="animate-spin" /> Loading inventory...
-          </div>
+        {loading && items.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : filteredItems.length === 0 ? (
           <div className="px-4 py-16 text-center">
             <Package size={30} className="mx-auto text-muted-foreground" />
@@ -514,7 +501,7 @@ export default function InventoryPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                  {saving ? "Saving..." : "Save adjustment"}
+                  {"Save adjustment"}
                 </button>
               </div>
             </form>
@@ -537,11 +524,7 @@ export default function InventoryPage() {
               </button>
             </div>
             <div className="max-h-[65vh] overflow-y-auto p-5">
-              {historyLoading ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-                  <Loader2 size={18} className="animate-spin" /> Loading history...
-                </div>
-              ) : movements.length === 0 ? (
+              {movements.length === 0 ? (
                 <div className="py-12 text-center">
                   <Activity size={28} className="mx-auto text-muted-foreground" />
                   <p className="mt-3 font-semibold">No stock movements yet</p>

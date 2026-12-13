@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type Brand = {
@@ -344,7 +345,7 @@ export default function AdminBrandsPage() {
             disabled={loading || refreshing}
             className={`${buttonClass} border border-border bg-background text-foreground hover:bg-muted`}
           >
-            {refreshing ? "Refreshing..." : "Refresh"}
+            {"Refresh"}
           </button>
         </div>
 
@@ -379,8 +380,8 @@ export default function AdminBrandsPage() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-muted-foreground">Loading brands...</div>
+        {loading && brands.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : filteredBrands.length === 0 ? (
           <div className="p-12 text-center">
             <p className="font-medium text-foreground">No brands found</p>
@@ -446,7 +447,7 @@ export default function AdminBrandsPage() {
                             onClick={() => void toggleStatus(brand)}
                             className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                           >
-                            {actionId === brand._id ? "Please wait..." : brand.isActive ? "Deactivate" : "Activate"}
+                            {brand.isActive ? "Deactivate" : "Activate"}
                           </button>
                           <button
                             type="button"
@@ -672,7 +673,7 @@ export default function AdminBrandsPage() {
                   disabled={saving}
                   className={`${buttonClass} bg-primary text-primary-foreground hover:opacity-90`}
                 >
-                  {saving ? "Saving..." : editing ? "Save changes" : "Create brand"}
+                  {editing ? "Save changes" : "Create brand"}
                 </button>
               </div>
             </form>

@@ -3,19 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  CalendarDays,
-  LogOut,
-  Mail,
-  Phone,
-  RefreshCw,
-  ShieldCheck,
-  ShoppingBag,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, CalendarDays, LogOut, Mail, Phone, ShieldCheck, ShoppingBag, UserRound } from "lucide-react";
 import { MotionFadeIn } from "@/components/shared/motion-primitives";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
+import ArrivalCards from "@/components/shared/arrival-cards";
 
 type Profile = {
   id: string;
@@ -190,8 +181,7 @@ export default function MemberProfilePage() {
   if (loading) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-muted-foreground sm:px-6">
-        <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-primary" />
-        Loading your profile...
+        <ArrivalCards layout="panels" count={2} />
       </main>
     );
   }
@@ -227,7 +217,7 @@ export default function MemberProfilePage() {
             onClick={() => void loadProfile()}
             className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
           >
-            <RefreshCw size={14} /> Retry
+             Retry
           </button>
         </div>
       </main>
@@ -355,7 +345,7 @@ export default function MemberProfilePage() {
                   disabled={saving}
                   className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-secondary disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save changes"}
+                  {"Save changes"}
                 </button>
               </div>
             </form>

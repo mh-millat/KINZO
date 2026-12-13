@@ -80,14 +80,14 @@ async function getOrCreateWishlist(
 export async function getWishlist(userId: string) {
   const wishlist = await getOrCreateWishlist(userId);
 
-  const itemsCollection =
-    await getCollection<WishlistItemDocument>("wishlist_items");
-
-  const productsCollection =
-    await getCollection<ProductDocument>("products");
+  const [itemsCollection, productsCollection] = await Promise.all([
+    getCollection<WishlistItemDocument>("wishlist_items"),
+    getCollection<ProductDocument>("products"),
+  ]);
 
   const items = await itemsCollection
     .find({ wishlistId: wishlist._id })
+    .project({ _id: 1, wishlistId: 1, productId: 1, createdAt: 1 })
     .sort({ createdAt: -1 })
     .toArray();
 
@@ -95,7 +95,10 @@ export async function getWishlist(userId: string) {
 
   const products = productIds.length
     ? await productsCollection
-        .find({ _id: { $in: productIds } })
+        .find(
+          { _id: { $in: productIds } },
+          { projection: { _id: 1, name: 1, slug: 1, basePriceMinor: 1, comparePriceMinor: 1, currency: 1, status: 1 } },
+        )
         .toArray()
     : [];
 
@@ -116,6 +119,15 @@ export async function getWishlist(userId: string) {
       product: productMap.get(item.productId.toString()) ?? null,
     })),
   };
+}
+
+export async function getWishlistProductIds(userId: string): Promise<string[]> {
+  const wishlist = await getOrCreateWishlist(userId);
+  const items = await getCollection<WishlistItemDocument>("wishlist_items");
+  const rows = await items
+    .find({ wishlistId: wishlist._id }, { projection: { productId: 1 } })
+    .toArray();
+  return rows.map((item) => item.productId.toString());
 }
 
 export async function addWishlistItem(

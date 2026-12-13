@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
                 },
                 {
                     headers: {
-                        "Cache-Control": "private, no-store, max-age=0",
+                        "Cache-Control": "public, max-age=10, s-maxage=20, stale-while-revalidate=60",
                     },
                 },
             );

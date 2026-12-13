@@ -4,6 +4,7 @@ import { ObjectId, type Document } from "mongodb";
 import { getCollection, runMongoTransaction } from "@/lib/database";
 import { writeAdminAuditLog } from "@/lib/admin/admin-audit-log.service";
 import {
+  getCachedStorefrontData,
   invalidateStorefrontCache,
   STOREFRONT_CACHE_KEYS,
 } from "@/lib/cache/storefront-cache.service";
@@ -120,14 +121,18 @@ export async function getBrands() {
 }
 
 export async function getActiveBrands() {
-  const brands = await getCollection<BrandDocument>("brands");
-
-  const result = await brands
-    .find({ isActive: true })
-    .sort({ name: 1 })
-    .toArray();
-
-  return result.map(formatBrand);
+  return getCachedStorefrontData(
+    STOREFRONT_CACHE_KEYS.BRANDS,
+    60,
+    async () => {
+      const brands = await getCollection<BrandDocument>("brands");
+      const result = await brands
+        .find({ isActive: true })
+        .sort({ name: 1 })
+        .toArray();
+      return result.map(formatBrand);
+    },
+  );
 }
 
 export async function updateBrand(

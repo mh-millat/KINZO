@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getActiveBrandBySlug } from "@/lib/brand/brand.service";
 import { getStorefrontProductListing } from "@/lib/store/storefront-listing.service";
 import CompactProductCard from "@/components/store/product/compact-product-card";
+import StorefrontImage from "@/components/store/storefront-image";
 import {
   MotionFadeIn,
   MotionStagger,
@@ -30,16 +31,18 @@ export default async function BrandPage({
   });
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full max-w-[1680px] overflow-x-clip px-3 py-6 sm:px-5 lg:px-6">
       <MotionFadeIn>
         <div className="glass-card mb-6 flex flex-col items-center gap-4 rounded-2xl p-5 text-center sm:flex-row sm:text-left">
           {brand.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={brand.logoUrl}
-              alt={`${brand.name} logo`}
-              className="h-16 w-24 object-contain"
-            />
+            <div className="relative h-16 w-24 shrink-0">
+              <StorefrontImage
+                src={brand.logoUrl}
+                alt={`${brand.name} logo`}
+                sizes="96px"
+                className="object-contain"
+              />
+            </div>
           ) : (
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary">
               {brand.name.slice(0, 1).toUpperCase()}
@@ -79,10 +82,14 @@ export default async function BrandPage({
             </span>
           </div>
 
-          <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
-            {products.map((product) => (
-              <MotionStaggerItem key={product.id}>
-                <CompactProductCard product={product} />
+          <MotionStagger className="min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
+            {products.map((product, index) => (
+              <MotionStaggerItem key={product.id} className="min-w-0">
+                <CompactProductCard
+                  product={product}
+                  imageLoading={index === 0 ? "eager" : "lazy"}
+                  imageFetchPriority={index === 0 ? "high" : "auto"}
+                />
               </MotionStaggerItem>
             ))}
           </MotionStagger>

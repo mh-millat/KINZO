@@ -6,10 +6,12 @@ export const dynamic = "force-dynamic";
 
 export default async function ProductDetailsPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ slug: string }>;
+    searchParams: Promise<{ focus?: string }>;
 }) {
-    const { slug } = await params;
+    const [{ slug }, query] = await Promise.all([params, searchParams]);
 
     const product = await getStoreProductDetails(slug);
 
@@ -17,5 +19,5 @@ export default async function ProductDetailsPage({
         notFound();
     }
 
-    return <ProductDetailsClient product={product} />;
+    return <ProductDetailsClient product={product} focusBuy={query.focus === "buy"} />;
 }

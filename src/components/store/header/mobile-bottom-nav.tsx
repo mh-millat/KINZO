@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
+import CartCountBadge from "./cart-count-badge";
 
 type CategoryNavItem = {
   name: string;
@@ -35,7 +36,7 @@ export default function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const { cartCount, wishlistCount } = useStorefrontState();
+  const { wishlistCount } = useStorefrontState();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -102,11 +103,11 @@ export default function MobileBottomNav({
                 <Icon size={19} strokeWidth={active ? 2.5 : 2} />
                 {item.href === "/cart" && (
                   <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[9px] font-bold text-secondary-foreground">
-                    {cartCount > 99 ? "99+" : cartCount}
+                    <CartCountBadge />
                   </span>
                 )}
                 {item.href === "/wishlist" && wishlistCount > 0 && (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
+                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
                     {wishlistCount > 99 ? "99+" : wishlistCount}
                   </span>
                 )}

@@ -439,9 +439,7 @@ export default function NewProductPage() {
       )}
 
       {loadingOptions ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Loading categories and brands...
-        </div>
+        <div className="min-h-20" />
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -814,7 +812,7 @@ export default function NewProductPage() {
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Save size={16} />
-              {saving ? (uploadingImages ? "Uploading images..." : "Creating product...") : "Create product"}
+              Create product
             </button>
           </div>
         </form>

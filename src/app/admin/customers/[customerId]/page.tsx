@@ -1,21 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  Activity,
-  ArrowLeft,
-  Clock3,
-  Globe,
-  Laptop,
-  Mail,
-  MapPin,
-  RefreshCw,
-  ShieldCheck,
-  ShieldX,
-  UserRound,
-} from "lucide-react";
+import { Activity, ArrowLeft, Clock3, Globe, Laptop, Mail, MapPin, ShieldCheck, ShieldX, UserRound } from "lucide-react";
 import {
   showConfirm,
   showErrorToast,
@@ -249,7 +238,7 @@ export default function AdminUserActivityDetailPage() {
           disabled={loading}
           className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+
           Refresh
         </button>
       </div>
@@ -260,12 +249,9 @@ export default function AdminUserActivityDetailPage() {
         </div>
       )}
 
-      {loading || !details ? (
-        <div className="glass-card flex min-h-64 items-center justify-center rounded-2xl p-8 text-xs text-muted-foreground">
-          <RefreshCw size={20} className="mr-2 animate-spin" />
-          Loading user access &amp; activity...
-        </div>
-      ) : (
+      {loading ? <ArrivalCards layout="panels" count={3} /> : null}
+
+      {!loading && details && (
         <>
           {/* Identity & Access Summary */}
           <div className="grid gap-4 lg:grid-cols-3">

@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showError, showSuccess } from "@/lib/sweetalert";
+import ArrivalCards from "@/components/shared/arrival-cards";
 
 type Scope = "GLOBAL" | "CATEGORY" | "PRODUCT";
 type DiscountType = "PERCENTAGE" | "FIXED";
@@ -415,7 +416,7 @@ export default function CouponForm({
   if (loading) {
     return (
       <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Loading coupon form...
+
       </div>
     );
   }
@@ -570,8 +571,8 @@ export default function CouponForm({
                 <span className="text-xs text-muted-foreground">{form.productIds.length} selected</span>
               </div>
 
-              {productsLoading ? (
-                <p className="p-5 text-center text-sm text-muted-foreground">Loading products...</p>
+              {productsLoading && products.length === 0 ? (
+                <ArrivalCards layout="compact-rows" count={3} className="p-3" />
               ) : products.length === 0 ? (
                 <p className="p-5 text-center text-sm text-muted-foreground">No matching products found.</p>
               ) : (
@@ -776,7 +777,7 @@ export default function CouponForm({
 
         {editing && (
           <p className="mt-4 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
-            Existing usage count is preserved. Usage limits cannot be reduced below the coupon's current usage.
+            Existing usage count is preserved. Usage limits cannot be reduced below the coupon&apos;s current usage.
           </p>
         )}
       </section>
@@ -795,7 +796,7 @@ export default function CouponForm({
           disabled={saving}
           className={`${buttonClass} bg-primary text-primary-foreground hover:opacity-90 sm:min-w-40`}
         >
-          {saving ? "Saving..." : editing ? "Save changes" : "Create coupon"}
+          {editing ? "Save changes" : "Create coupon"}
         </button>
       </div>
     </form>

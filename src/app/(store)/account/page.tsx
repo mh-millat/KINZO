@@ -3,15 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  LogOut,
-  Package,
-  RefreshCw,
-  ShieldCheck,
-  ShoppingBag,
-  UserRound,
-} from "lucide-react";
+import { LogOut, Package, ShieldCheck, ShoppingBag, UserRound } from "lucide-react";
 import { MotionFadeIn } from "@/components/shared/motion-primitives";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
 type OrderItem = {
@@ -211,7 +205,7 @@ export default function OrderHistoryPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted disabled:opacity-60"
             >
               <LogOut size={13} />
-              {logoutLoading ? "Please wait..." : "Logout"}
+              {"Logout"}
             </button>
             <button
               type="button"
@@ -238,10 +232,7 @@ export default function OrderHistoryPage() {
       </MotionFadeIn>
 
       {loading && (
-        <div className="glass-card rounded-2xl p-8 text-center text-xs text-muted-foreground">
-          <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-primary" />
-          Loading your orders...
-        </div>
+        <ArrivalCards layout="rows" count={3} />
       )}
 
       {!loading && error && (
@@ -253,7 +244,7 @@ export default function OrderHistoryPage() {
             onClick={() => setRetryCount((count) => count + 1)}
             className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
           >
-            <RefreshCw size={13} /> Try Again
+             Try Again
           </button>
         </div>
       )}

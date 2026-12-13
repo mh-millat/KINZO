@@ -4,12 +4,12 @@ import KinzoLogo from "@/components/shared/kinzo-logo";
 
 export default function StoreFooter() {
   return (
-    <footer className="mt-12 border-t border-[#6C47FF]/25 bg-[#F8FAFC]/80 dark:bg-[#151922]/85 backdrop-blur-xl">
+    <footer className="store-footer mt-12 border-t backdrop-blur-xl">
       <div className="mx-auto w-full max-w-[1680px] px-3 py-10 sm:px-5 lg:px-6">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Column 1: Brand */}
           <div className="space-y-3">
-            <Link href="/" className="inline-flex">
+            <Link href="/" className="inline-flex  shadow-sm">
               <KinzoLogo />
             </Link>
             <p className="text-xs leading-relaxed text-muted-foreground">

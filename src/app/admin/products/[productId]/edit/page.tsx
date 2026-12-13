@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Save, Upload, Trash2, Star, ArrowUp, ArrowDown } from "lucide-react";
@@ -492,12 +493,8 @@ export default function EditProductPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 w-56 rounded-lg bg-muted" />
-          <div className="h-48 rounded-2xl bg-muted" />
-          <div className="h-48 rounded-2xl bg-muted" />
-        </div>
+      <div className="mx-auto max-w-5xl px-4 py-6">
+        <ArrivalCards layout="panels" count={3} />
       </div>
     );
   }
@@ -598,18 +595,18 @@ export default function EditProductPage() {
 
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 className="text-lg font-semibold">Pricing</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Update the selling price and optional compare price.</p>
+          <p className="mt-1 text-sm text-muted-foreground">All prices are in Bangladeshi Taka (BDT).</p>
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <label className="block text-sm font-medium">
-              Selling price (BDT) *
+              Selling price (৳ BDT) *
               <input required type="number" min="0" max="21474836.47" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} placeholder="0.00" />
             </label>
 
             <label className="block text-sm font-medium">
-              Compare price (BDT)
+              Compare price (৳ BDT)
               <input type="number" min="0" max="21474836.47" step="0.01" value={comparePrice} onChange={(event) => setComparePrice(event.target.value)} className={inputClass} placeholder="Optional" />
-              <span className="mt-1 block text-xs font-normal text-muted-foreground">Must be higher than the selling price.</span>
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">Optional. If provided, it must be higher than the selling price.</span>
             </label>
           </div>
           <p className="mt-4 rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
@@ -658,7 +655,7 @@ export default function EditProductPage() {
           <div className="mt-3">
             <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium transition-colors hover:bg-muted has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
               <Upload className="h-4 w-4" />
-              {uploadingImages ? "Uploading images..." : "Choose image files"}
+              {"Choose image files"}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -812,7 +809,7 @@ export default function EditProductPage() {
         <div className="flex justify-end">
           <button type="submit" disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
             <Save className="h-4 w-4" />
-            {saving ? "Saving..." : "Save changes"}
+            {"Save changes"}
           </button>
         </div>
       </form>

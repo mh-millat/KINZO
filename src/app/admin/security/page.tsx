@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search, ShieldCheck } from "lucide-react";
 
 type AuditRow = {
   id: string;
@@ -105,7 +106,7 @@ export default function SecurityGovernancePage() {
           </div>
         </div>
         <button type="button" onClick={() => void loadLogs(true)} disabled={refreshing || loading} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-50">
-          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} /> Refresh
+           Refresh
         </button>
       </div>
 
@@ -135,8 +136,8 @@ export default function SecurityGovernancePage() {
       {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-600">{error}</div>}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        {loading ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">Loading audit activity...</p>
+        {loading && items.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : items.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">No audit records found.</p>
         ) : (

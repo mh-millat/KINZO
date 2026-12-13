@@ -2,6 +2,7 @@ import "server-only";
 
 import { ObjectId } from "mongodb";
 import { getCollection } from "@/lib/database";
+import { getCachedStorefrontData } from "@/lib/cache/storefront-cache.service";
 import { normalizeProductSearchName } from "@/lib/product/product-search";
 
 const PAGE_SIZE = 12;
@@ -86,7 +87,7 @@ export type StorefrontListingResult = {
     };
 };
 
-export async function getStorefrontProductListing(options?: {
+async function loadStorefrontProductListing(options?: {
     page?: number;
     brandId?: string;
     categoryId?: string;
@@ -181,15 +182,24 @@ export async function getStorefrontProductListing(options?: {
     const [variants, inventory, images] = productIds.length
         ? await Promise.all([
             getCollection<ListingVariant>("product_variants").then((collection) =>
-                collection.find({ productId: { $in: productIds } })
+                collection.find(
+                    { productId: { $in: productIds } },
+                    { projection: { _id: 1, productId: 1, priceMinor: 1, comparePriceMinor: 1, isActive: 1 } },
+                )
                     .sort({ priceMinor: 1, _id: 1 })
                     .toArray(),
             ),
             getCollection<ListingInventory>("inventory").then((collection) =>
-                collection.find({ productId: { $in: productIds } }).toArray(),
+                collection.find(
+                    { productId: { $in: productIds } },
+                    { projection: { productId: 1, variantId: 1, availableQty: 1 } },
+                ).toArray(),
             ),
             getCollection<ListingImage>("product_images").then((collection) =>
-                collection.find({ productId: { $in: productIds } })
+                collection.find(
+                    { productId: { $in: productIds } },
+                    { projection: { productId: 1, variantId: 1, imageUrl: 1, altText: 1, isPrimary: 1, sortOrder: 1 } },
+                )
                     .sort({ isPrimary: -1, sortOrder: 1 })
                     .toArray(),
             ),
@@ -301,4 +311,41 @@ export async function getStorefrontProductListing(options?: {
             hasNext: page < totalPages,
         },
     };
+}
+
+export async function getStorefrontProductListing(options?: {
+    page?: number;
+    brandId?: string;
+    categoryId?: string;
+    search?: string;
+    sort?: "newest";
+    flashSale?: boolean;
+    limit?: number;
+}): Promise<StorefrontListingResult> {
+    const normalized = {
+        page: options?.page ?? 1,
+        brandId: options?.brandId ?? "",
+        categoryId: options?.categoryId ?? "",
+        search: options?.search?.trim().slice(0, 100) ?? "",
+        sort: options?.sort ?? "",
+        flashSale: options?.flashSale === true,
+        limit: options?.limit ?? PAGE_SIZE,
+    };
+    const key = `kinzo:cache:storefront:listing:${encodeURIComponent(JSON.stringify(normalized))}`;
+    return getCachedStorefrontData(key, 20, () => loadStorefrontProductListing(options));
+}
+
+export async function getAllStorefrontProductListings(options?: Omit<NonNullable<Parameters<typeof getStorefrontProductListing>[0]>, "page">) {
+    const first = await getStorefrontProductListing({ ...options, page: 1, limit: 48 });
+    const remainingPages: number[] = [];
+    for (let page = 2; page <= first.pagination.totalPages; page += 1) remainingPages.push(page);
+
+    const products = [...first.products];
+    for (let offset = 0; offset < remainingPages.length; offset += 8) {
+        const batch = await Promise.all(remainingPages.slice(offset, offset + 8).map((page) =>
+            getStorefrontProductListing({ ...options, page, limit: 48 }),
+        ));
+        products.push(...batch.flatMap((listing) => listing.products));
+    }
+    return products;
 }

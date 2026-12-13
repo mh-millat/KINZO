@@ -5,12 +5,13 @@ import {
   MotionStagger,
   MotionStaggerItem,
 } from "@/components/shared/motion-primitives";
+import StorefrontImage from "@/components/store/storefront-image";
 
 export default async function BrandsPage() {
   const brands = await getActiveBrands();
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full max-w-[1680px] overflow-x-clip px-3 py-6 sm:px-5 lg:px-6">
       <MotionFadeIn>
         <div className="mb-6">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
@@ -35,21 +36,23 @@ export default async function BrandsPage() {
           </p>
         </div>
       ) : (
-        <MotionStagger className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
+        <MotionStagger className="min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
           {brands.map((brand) => (
-            <MotionStaggerItem key={brand._id}>
+            <MotionStaggerItem key={brand._id} className="min-w-0">
               <Link
                 href={`/brands/${brand.slug}`}
-                className="glass-card group flex min-h-36 flex-col items-center justify-center gap-2.5 rounded-2xl p-4 text-center hover:-translate-y-0.5"
+                className="glass-card group flex min-h-36 min-w-0 flex-col items-center justify-center gap-2.5 rounded-2xl p-4 text-center hover:-translate-y-0.5"
               >
                 {brand.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={brand.logoUrl}
-                    alt={`${brand.name} logo`}
-                    loading="lazy"
-                    className="h-12 w-full object-contain"
-                  />
+                  <div className="relative h-12 w-full">
+                    <StorefrontImage
+                      src={brand.logoUrl}
+                      alt={`${brand.name} logo`}
+                      sizes="(max-width: 639px) 50vw, 160px"
+                      loading="lazy"
+                      className="object-contain"
+                    />
+                  </div>
                 ) : (
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-base font-bold text-primary">
                     {brand.name.slice(0, 1).toUpperCase()}

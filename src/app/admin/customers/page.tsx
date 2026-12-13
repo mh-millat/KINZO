@@ -1,20 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
-import {
-  CalendarDays,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  UserRound,
-  Users,
-  XCircle,
-} from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Eye, Search, ShieldCheck, UserRound, Users, XCircle } from "lucide-react";
 
 type CustomerRow = {
   id: string;
@@ -198,10 +187,7 @@ export default function AdminCustomersPage() {
           disabled={loading || refreshing}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw
-            size={16}
-            className={refreshing ? "animate-spin" : ""}
-          />
+
           Refresh
         </button>
       </div>
@@ -356,7 +342,9 @@ export default function AdminCustomersPage() {
           )}
         </div>
 
-        {error ? (
+        {loading && customers.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
+        ) : error ? (
           <div
             role="alert"
             className="m-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600"
@@ -369,16 +357,6 @@ export default function AdminCustomersPage() {
             >
               Try again
             </button>
-          </div>
-        ) : loading ? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center">
-            <RefreshCw
-              size={24}
-              className="animate-spin text-muted-foreground"
-            />
-            <p className="text-sm text-muted-foreground">
-              Loading customers...
-            </p>
           </div>
         ) : customers.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center p-8 text-center">

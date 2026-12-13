@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { ObjectId, type Document } from "mongodb";
 import { getCollection } from "@/lib/database";
+import { getCachedStorefrontData } from "@/lib/cache/storefront-cache.service";
 
 type StoreCategory = Document & {
     _id: ObjectId;
@@ -75,7 +76,7 @@ function validStock(value: unknown): number {
         : 0;
 }
 
-export async function getStorefrontCategories() {
+async function loadStorefrontCategories() {
     const categoriesCollection =
         await getCollection<StoreCategory>("categories");
 
@@ -335,7 +336,15 @@ export async function getStorefrontCategories() {
     );
 }
 
-export async function getStoreCategoryProducts(
+export async function getStorefrontCategories() {
+    return getCachedStorefrontData(
+        "kinzo:cache:storefront:home-categories",
+        20,
+        loadStorefrontCategories,
+    );
+}
+
+async function loadStoreCategoryProducts(
     slug: string,
     requestedPage = 1,
 ) {
@@ -579,13 +588,21 @@ export async function getStoreCategoryProducts(
     };
 }
 
+export async function getStoreCategoryProducts(slug: string, requestedPage = 1) {
+    const normalizedPage = Number.isSafeInteger(requestedPage) && requestedPage > 0
+        ? Math.min(requestedPage, 100000)
+        : 1;
+    const key = `kinzo:cache:storefront:category-products:${encodeURIComponent(slug)}:${normalizedPage}`;
+    return getCachedStorefrontData(key, 20, () => loadStoreCategoryProducts(slug, normalizedPage));
+}
+
 
 type TopSellingSettings = Document & {
     _id: "top-selling";
     productIds: ObjectId[];
 };
 
-export async function getTopSellingProducts() {
+async function loadTopSellingProducts() {
     const [settingsCollection, productsCollection, variantsCollection, inventoryCollection, imagesCollection] =
         await Promise.all([
             getCollection<TopSellingSettings>("storefront_settings"),
@@ -633,9 +650,18 @@ export async function getTopSellingProducts() {
 
     const productIds = orderedProducts.map((product) => product._id);
     const [variants, inventory, images] = await Promise.all([
-        variantsCollection.find({ productId: { $in: productIds } }).sort({ priceMinor: 1, _id: 1 }).toArray(),
-        inventoryCollection.find({ productId: { $in: productIds } }).toArray(),
-        imagesCollection.find({ productId: { $in: productIds } }).sort({ isPrimary: -1, sortOrder: 1 }).toArray(),
+        variantsCollection.find(
+            { productId: { $in: productIds } },
+            { projection: { _id: 1, productId: 1, variantName: 1, priceMinor: 1, comparePriceMinor: 1, isActive: 1 } },
+        ).sort({ priceMinor: 1, _id: 1 }).toArray(),
+        inventoryCollection.find(
+            { productId: { $in: productIds } },
+            { projection: { productId: 1, variantId: 1, availableQty: 1 } },
+        ).toArray(),
+        imagesCollection.find(
+            { productId: { $in: productIds } },
+            { projection: { productId: 1, variantId: 1, imageUrl: 1, altText: 1, isPrimary: 1, sortOrder: 1 } },
+        ).sort({ isPrimary: -1, sortOrder: 1 }).toArray(),
     ]);
 
     return orderedProducts.flatMap((product) => {
@@ -696,4 +722,12 @@ export async function getTopSellingProducts() {
             hasVariants,
         }];
     });
+}
+
+export async function getTopSellingProducts() {
+    return getCachedStorefrontData(
+        "kinzo:cache:storefront:top-selling",
+        20,
+        loadTopSellingProducts,
+    );
 }

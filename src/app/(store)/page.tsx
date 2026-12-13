@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Truck, Zap, RefreshCw, Sparkles, ArrowRight, Layers, Flame } from "lucide-react";
+import { Truck, Zap, Sparkles, ArrowRight } from "lucide-react";
 import { getActiveHomepageBanners } from "@/lib/admin/admin-homepage.service";
 import {
   getStorefrontCategories,
@@ -7,7 +7,10 @@ import {
 } from "@/lib/store/storefront.service";
 import { getStorefrontProductListing } from "@/lib/store/storefront-listing.service";
 import CompactProductCard from "@/components/store/product/compact-product-card";
+import StorefrontImage from "@/components/store/storefront-image";
 import StoreFaqAccordion from "@/components/store/home/store-faq-accordion";
+import HomepageSectionHeading from "@/components/store/home/homepage-section-heading";
+import CategoryThumbnail from "@/components/store/category-thumbnail";
 import {
   MotionFadeIn,
   MotionStagger,
@@ -27,7 +30,7 @@ function shuffleArray<T>(items: T[]): T[] {
 
 const containerClass = "mx-auto w-full max-w-[1680px] px-3 sm:px-5 lg:px-6";
 const singleRowGridClass =
-  "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
+  "min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6";
 
 export default async function StoreHomePage() {
   const [banners, newArrivalsResult, flashSaleResult, topSellingProducts, categories] =
@@ -47,7 +50,7 @@ export default async function StoreHomePage() {
 
   const heroBanners = banners.filter(
     (banner) => !banner.placement || banner.placement === "HERO",
-  );
+  ).slice(0, 1);
   const midPageBanners = banners.filter(
     (banner) => banner.placement === "MID_PAGE",
   );
@@ -70,22 +73,24 @@ export default async function StoreHomePage() {
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       {/* Compact Rounded Hero Banner */}
       <section className={`${containerClass} pt-4`}>
         <MotionFadeIn>
           {heroBanners.length > 0 ? (
             <div className={`grid gap-3 ${heroBanners.length > 1 ? "md:grid-cols-2" : ""}`}>
-              {heroBanners.map((banner) => (
+              {heroBanners.map((banner, index) => (
                 <article
                   key={banner._id}
                   className="glass-card relative isolate flex min-h-48 overflow-hidden rounded-xl sm:min-h-60"
                 >
                   {banner.imageUrl && (
-                    <img
+                    <StorefrontImage
                       src={banner.imageUrl}
                       alt={banner.imageAlt}
-                      fetchPriority="high"
+                      sizes={heroBanners.length > 1 ? "(max-width: 767px) 100vw, 50vw" : "100vw"}
+                      fetchPriority={index === 0 ? "high" : "auto"}
+                      loading={index === 0 ? "eager" : "lazy"}
                       className="absolute inset-0 -z-20 h-full w-full object-cover"
                     />
                   )}
@@ -155,130 +160,102 @@ export default async function StoreHomePage() {
             <span className="font-medium">Fast Dispatch</span>
           </div>
           <div className="flex items-center justify-center gap-2 text-foreground/90">
-            <RefreshCw size={14} className="shrink-0 text-primary" />
+
             <span className="font-medium">Easy Size Exchange</span>
           </div>
         </div>
       </section>
 
+      <div className="home-section-bands">
       {/* Our Collection (Auto-Adjusting Grid of Admin/Owner Selected Categories) */}
       {collectionCategories.length > 0 && (
-        <section className={`${containerClass} pt-8`}>
-          <div className="mb-3.5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
-                Curated Categories
-              </p>
-              <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                Our Collection
-              </h2>
-            </div>
-            <Link
-              href="/categories"
-              className="text-xs font-semibold text-primary transition hover:text-secondary"
-            >
-              All Categories
-            </Link>
-          </div>
+        <section className="home-section-band">
+          <div className={`${containerClass} py-8`}>
+          <HomepageSectionHeading title="Our Collection" eyebrow="Curated Categories" />
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(135px,1fr))] gap-2.5 sm:gap-3">
+          <div className="min-w-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
             {collectionCategories.map((category) => (
               <Link
                 key={category.id}
                 href={`/categories/${encodeURIComponent(category.slug)}`}
-                className="glass-card group flex flex-col overflow-hidden rounded-xl p-2 text-center hover:-translate-y-0.5"
+                className="glass-card group flex min-w-0 flex-col overflow-hidden rounded-xl p-2 text-center hover:-translate-y-0.5"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted/60">
-                  {category.imageUrl ? (
-                    <img
-                      src={category.imageUrl}
-                      alt={category.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-primary/70">
-                      <Layers size={20} />
-                    </div>
-                  )}
-                </div>
+                <CategoryThumbnail
+                  src={category.imageUrl}
+                  alt={category.name}
+                  className="aspect-square w-full rounded-lg transition-transform duration-300 group-hover:scale-105"
+                  iconSize={20}
+                />
                 <span className="mt-1.5 line-clamp-1 text-xs font-medium text-foreground">
                   {category.name}
                 </span>
               </Link>
             ))}
           </div>
+
+          <div className="mt-4 flex justify-center">
+            <Link
+              href="/categories"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-5 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+            >
+              All Categories
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+          </div>
         </section>
       )}
 
       {/* Active Flash Sale Section (Single Line) */}
       {flashSaleProducts.length > 0 && (
-        <section className={`${containerClass} pt-9`}>
-          <div className="mb-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-secondary/15 text-secondary">
-                <Flame size={14} />
-              </span>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
-                  Limited Time Deals
-                </p>
-                <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                  Flash Sale
-                </h2>
-              </div>
-            </div>
-            <Link
-              href="/shop?flashSale=true"
-              className="text-xs font-semibold text-secondary transition hover:opacity-80"
-            >
-              View all deals
-            </Link>
-          </div>
+        <section className="home-section-band">
+          <div className={`${containerClass} py-8`}>
+          <HomepageSectionHeading title="Flash Sale" eyebrow="Limited Time Deals" accent="secondary" />
 
           <MotionStagger className={singleRowGridClass}>
             {flashSaleProducts.map((product) => (
-              <MotionStaggerItem key={product.id}>
+              <MotionStaggerItem key={product.id} className="min-w-0">
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
+          <div className="mt-4 flex justify-center">
+            <Link href="/shop?flashSale=true" className="inline-flex items-center gap-1.5 rounded-xl border border-secondary/35 bg-secondary/10 px-5 py-2 text-xs font-semibold text-secondary transition hover:bg-secondary hover:text-white">
+              View all deals
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+          </div>
         </section>
       )}
 
       {/* New Arrivals (Single Line) */}
       {newArrivals.length > 0 && (
-        <section className={`${containerClass} pt-9`}>
-          <div className="mb-3.5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
-                Fresh Drops
-              </p>
-              <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                New Arrivals
-              </h2>
-            </div>
-            <Link
-              href="/shop?sort=newest"
-              className="text-xs font-semibold text-primary transition hover:text-secondary"
-            >
-              View all
-            </Link>
-          </div>
+        <section className="home-section-band">
+          <div className={`${containerClass} py-8`}>
+          <HomepageSectionHeading title="New Arrivals" eyebrow="Fresh Drops" />
 
           <MotionStagger className={singleRowGridClass}>
             {newArrivals.map((product) => (
-              <MotionStaggerItem key={product.id}>
+              <MotionStaggerItem key={product.id} className="min-w-0">
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
+          <div className="mt-4 flex justify-center">
+            <Link href="/shop?sort=newest" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-5 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white">
+              View all arrivals
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+          </div>
         </section>
       )}
 
       {/* Sleek Mid-Page Collection Banners */}
       {midPageBanners.length > 0 && (
-        <section className={`${containerClass} pt-9`}>
+        <section className="home-section-band">
+          <div className={`${containerClass} py-8`}>
           <div className={`grid gap-3 ${midPageBanners.length > 1 ? "md:grid-cols-2" : ""}`}>
             {midPageBanners.map((banner) => (
               <article
@@ -286,9 +263,10 @@ export default async function StoreHomePage() {
                 className="glass-card relative isolate flex min-h-36 overflow-hidden rounded-xl sm:min-h-44"
               >
                 {banner.imageUrl && (
-                  <img
+                  <StorefrontImage
                     src={banner.imageUrl}
                     alt={banner.imageAlt}
+                    sizes="(max-width: 767px) 100vw, 50vw"
                     loading="lazy"
                     className="absolute inset-0 -z-20 h-full w-full object-cover"
                   />
@@ -314,111 +292,66 @@ export default async function StoreHomePage() {
               </article>
             ))}
           </div>
+          </div>
         </section>
       )}
 
-      {/* Randomized Dynamic Category Blocks: Banner -> Single-Line Products -> See More */}
+      {/* Randomized category product rows */}
       {randomizedHomeCategories.map((category) => (
-        <section key={category.id} className={`${containerClass} pt-9`}>
-          {/* 1. Category Banner */}
-          <article className="glass-card relative isolate mb-4 flex min-h-32 items-center justify-between overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-card to-secondary/10 px-5 py-5 sm:min-h-40 sm:px-7">
-            {category.bannerUrl && (
-              <>
-                <img
-                  src={category.bannerUrl}
-                  alt={category.name}
-                  loading="lazy"
-                  className="absolute inset-0 -z-20 h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0D0F14]/85 via-[#0D0F14]/55 to-transparent" />
-              </>
-            )}
+        <section key={category.id} className="home-section-band">
+          <div className={`${containerClass} py-8`}>
+          <HomepageSectionHeading title={category.name} />
 
-            <div className="max-w-lg">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
-                KINZO Collection
-              </p>
-              <h2
-                className={`mt-0.5 text-base font-bold tracking-tight sm:text-xl ${
-                  category.bannerUrl ? "text-white" : "text-foreground"
-                }`}
-              >
-                {category.name}
-              </h2>
-              {category.description && (
-                <p
-                  className={`mt-1 line-clamp-1 text-xs ${
-                    category.bannerUrl ? "text-white/80" : "text-muted-foreground"
-                  }`}
-                >
-                  {category.description}
-                </p>
-              )}
-            </div>
-
-            <Link
-              href={`/categories/${encodeURIComponent(category.slug)}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-secondary hover:text-secondary-foreground"
-            >
-              Shop {category.name}
-              <ArrowRight size={13} />
-            </Link>
-          </article>
-
-          {/* 2. Single Horizontal Row of Stocked/Published Product Cards */}
+          {/* Single responsive row of stocked products */}
           <MotionStagger className={singleRowGridClass}>
             {category.stockedProducts.map((product) => (
-              <MotionStaggerItem key={product.id}>
+              <MotionStaggerItem key={product.id} className="min-w-0">
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
 
-          {/* 3. See More Button Directly Below Row */}
           <div className="mt-4 flex justify-center">
             <Link
               href={`/categories/${encodeURIComponent(category.slug)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-5 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
             >
-              See More {category.name}
+              Shop {category.name}
               <ArrowRight size={13} />
             </Link>
+          </div>
           </div>
         </section>
       ))}
 
       {/* Best Sellers / Trending (Single Line) */}
       {topSellingProducts.length > 0 && (
-        <section className={`${containerClass} pt-9`}>
-          <div className="mb-3.5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary">
-                Customer Favourites
-              </p>
-              <h2 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-                Best Sellers &amp; Trending
-              </h2>
-            </div>
-            <Link
-              href="/shop"
-              className="text-xs font-semibold text-primary transition hover:text-secondary"
-            >
-              View all
-            </Link>
-          </div>
+        <section className="home-section-band">
+          <div className={`${containerClass} py-8`}>
+          <HomepageSectionHeading title="Best Sellers & Trending" eyebrow="Customer Favourites" accent="secondary" />
 
           <MotionStagger className={singleRowGridClass}>
             {topSellingProducts.slice(0, 6).map((product) => (
-              <MotionStaggerItem key={product.id}>
+              <MotionStaggerItem key={product.id} className="min-w-0">
                 <CompactProductCard product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
+          <div className="mt-4 flex justify-center">
+            <Link href="/shop" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-5 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white">
+              View all products
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+          </div>
         </section>
       )}
 
       {/* Compact FAQ Accordion Before Footer */}
-      <StoreFaqAccordion />
+      <section className="home-section-band pb-10">
+        <StoreFaqAccordion />
+      </section>
+      </div>
     </div>
   );
 }

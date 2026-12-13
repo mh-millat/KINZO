@@ -4,6 +4,14 @@ import MobileHeader from "./mobile-header";
 import MobileBottomNav from "./mobile-bottom-nav";
 import { getActiveCategories } from "@/lib/category/category.service";
 
+function HeaderArrivalFallback() {
+  return (
+    <div className="hidden px-3 pt-2.5 sm:px-5 lg:px-6 md:block" aria-hidden="true">
+      <div className="glass-nav mx-auto h-[104px] w-full max-w-[1680px] rounded-2xl" />
+    </div>
+  );
+}
+
 export default async function StoreHeader({
   adminPanelRole = null,
   isAuthenticated = false,
@@ -11,7 +19,7 @@ export default async function StoreHeader({
   adminPanelRole?: "OWNER" | "ADMIN" | null;
   isAuthenticated?: boolean;
 }) {
-  const activeCategories = await getActiveCategories();
+  const activeCategories = await getActiveCategories().catch(() => []);
 
   const categories = activeCategories.map((category) => ({
     name: category.name,
@@ -20,7 +28,7 @@ export default async function StoreHeader({
 
   return (
     <>
-      <Suspense fallback={null}>
+      <Suspense fallback={<HeaderArrivalFallback />}>
         <DesktopHeader
           categories={categories}
           adminPanelRole={adminPanelRole}

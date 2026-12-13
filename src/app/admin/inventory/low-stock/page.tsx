@@ -1,15 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Loader2,
-  Package,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Package, Search } from "lucide-react";
 import { showErrorToast } from "@/lib/sweetalert";
 
 type LowStockItem = {
@@ -104,7 +98,7 @@ export default function LowStockPage() {
           disabled={loading || refreshing}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+
           Refresh
         </button>
       </div>
@@ -156,11 +150,8 @@ export default function LowStockPage() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 size={18} className="animate-spin" />
-            Loading stock alerts...
-          </div>
+        {loading && items.length === 0 ? (
+          <ArrivalCards layout="compact-rows" count={5} />
         ) : filteredItems.length === 0 ? (
           <div className="px-4 py-16 text-center">
             <Package size={30} className="mx-auto text-muted-foreground" />

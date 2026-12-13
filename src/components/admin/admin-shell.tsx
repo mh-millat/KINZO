@@ -28,7 +28,6 @@ import {
   UserRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import ThemeToggle from "@/components/shared/theme-toggle";
 import KinzoLogo from "@/components/shared/kinzo-logo";
 import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 
@@ -346,7 +345,7 @@ export default function AdminShell({
                 }`}
             >
               <LogOut size={16} className="shrink-0" />
-              {expanded && <span>{logoutLoading ? "Please wait..." : "Logout"}</span>}
+              {expanded && <span>{"Logout"}</span>}
             </button>
             <button
               type="button"
@@ -433,7 +432,6 @@ export default function AdminShell({
             >
               <UserRound size={17} />
             </Link>
-            <ThemeToggle />
           </div>
         </header>
 

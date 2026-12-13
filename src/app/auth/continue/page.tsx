@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 
 import { Suspense, useEffect, useRef } from "react";
+import ArrivalCards from "@/components/shared/arrival-cards";
 import { useSearchParams } from "next/navigation";
 import { refreshClientSession } from "@/lib/auth/auth-client.service";
 
@@ -55,10 +56,7 @@ function ContinueSession() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="text-center">
-        <p className="text-lg font-semibold">Restoring your session...</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Please wait while we securely verify your login.
-        </p>
+        <ArrivalCards layout="panels" count={1} className="mx-auto max-w-md" />
       </div>
     </main>
   );
@@ -67,13 +65,7 @@ function ContinueSession() {
 export default function ContinuePage() {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center">
-          <p className="text-sm text-muted-foreground">
-            Restoring your session...
-          </p>
-        </main>
-      }
+      fallback={<ArrivalCards layout="panels" count={1} className="mx-auto min-h-[70vh] max-w-md content-center px-4" />}
     >
       <ContinueSession />
     </Suspense>

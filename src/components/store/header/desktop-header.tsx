@@ -13,9 +13,10 @@ import {
   Flame,
   Sparkles,
 } from "lucide-react";
-import ThemeToggle from "@/components/shared/theme-toggle";
 import KinzoLogo from "@/components/shared/kinzo-logo";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
+import CartCountBadge from "./cart-count-badge";
+import StorefrontImage from "@/components/store/storefront-image";
 
 type CategoryNavItem = {
   name: string;
@@ -50,7 +51,7 @@ export default function DesktopHeader({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { cartCount, wishlistCount } = useStorefrontState();
+  const { wishlistCount } = useStorefrontState();
 
   const isNewestActive = pathname === "/shop" && searchParams.get("sort") === "newest";
   const isFlashSaleActive = pathname === "/shop" && searchParams.get("flashSale") === "true";
@@ -75,8 +76,6 @@ export default function DesktopHeader({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setSuggestions([]);
-      setSearching(false);
       return;
     }
 
@@ -118,11 +117,14 @@ export default function DesktopHeader({
   }
 
   return (
-    <header className="sticky top-0 z-40 hidden px-3 pt-2.5 sm:px-5 lg:px-6 md:block">
-      <div className="glass-nav mx-auto w-full max-w-[1680px] overflow-visible rounded-2xl">
+    // <header className="sticky top-0 z-40 hidden px-3  lg:px-6 md:block">
+    <header className="sticky top-0 z-40 hidden w-full md:block">
+      {/* <div className="glass-nav mx-auto w-full max-w-[1680px] overflow-visible"> */}
+      <div className="glass-nav w-full overflow-visible rounded-none border-x-0">
         {/* Top Tier */}
-        <div className="flex h-13 items-center justify-between gap-4 px-4">
-          <Link href="/" className="shrink-0">
+        {/* <div className="flex h-13 items-center justify-between gap-4 px-4"> */}
+        <div className="flex h-14 items-center justify-between gap-4 px-4 lg:px-6">
+          <Link href="/" className="flex shrink-0 items-center">
             <KinzoLogo />
           </Link>
 
@@ -131,25 +133,31 @@ export default function DesktopHeader({
               onSubmit={handleSearchSubmit}
               className="flex h-9 w-full items-center rounded-xl border border-border bg-background/60 px-3 transition focus-within:border-primary"
             >
-              <Search size={14} className="shrink-0 text-muted-foreground" />
+              <Search size={14} className="shrink-0 text-white" />
               <input
                 type="search"
                 value={query}
                 onFocus={() => {
                   if (suggestions.length > 0) setSuggestionsOpen(true);
                 }}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setQuery(value);
+                  if (value.trim().length < 2) {
+                    setSuggestions([]);
+                    setSuggestionsOpen(false);
+                    setSearching(false);
+                  }
+                }}
                 placeholder="Search T-shirts, hoodies, shoes, loafers..."
                 aria-label="Search products"
-                className="h-full w-full bg-transparent px-2.5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+                className="h-full w-full bg-transparent px-2.5 text-xs text-white outline-none placeholder:text-white/85"
               />
             </form>
 
             {suggestionsOpen && query.trim().length >= 2 && (
               <div className="glass-card absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-2xl p-1.5">
-                {searching ? (
-                  <p className="px-3 py-2 text-[11px] text-muted-foreground">Searching...</p>
-                ) : suggestions.length === 0 ? (
+                {suggestions.length === 0 ? (
                   <p className="px-3 py-2 text-[11px] text-muted-foreground">
                     No matching products found.
                   </p>
@@ -162,12 +170,14 @@ export default function DesktopHeader({
                         onClick={() => setSuggestionsOpen(false)}
                         className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs transition hover:bg-primary/10"
                       >
-                        <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-muted">
                           {item.imageUrl ? (
-                            <img
+                            <StorefrontImage
                               src={item.imageUrl}
                               alt={item.name}
-                              className="h-full w-full object-cover"
+                              sizes="32px"
+                              loading="lazy"
+                              className="object-cover"
                             />
                           ) : null}
                         </div>
@@ -188,7 +198,7 @@ export default function DesktopHeader({
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
               href="/account"
-              className="hidden items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-foreground/85 transition hover:bg-primary/15 hover:text-primary lg:inline-flex"
+              className="hidden items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/10 hover:text-white lg:inline-flex"
             >
               <PackageCheck size={14} />
               <span>Track Order</span>
@@ -197,7 +207,7 @@ export default function DesktopHeader({
             {adminPanelRole && (
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/15 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:border-secondary/40 hover:bg-secondary/15 hover:text-secondary"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 hover:text-white"
               >
                 <LayoutDashboard size={13} />
                 <span>{adminPanelRole === "OWNER" ? "Owner Panel" : "Admin Panel"}</span>
@@ -208,11 +218,11 @@ export default function DesktopHeader({
               href="/wishlist"
               aria-label="Wishlist"
               title="Wishlist"
-              className="relative flex h-8 w-8 items-center justify-center rounded-xl text-foreground/85 transition hover:bg-secondary/15 hover:text-secondary"
+              className="relative flex h-8 w-8 items-center justify-center rounded-xl text-white transition hover:bg-white/10 hover:text-white"
             >
               <Heart size={16} />
               {wishlistCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
                   {wishlistCount > 99 ? "99+" : wishlistCount}
                 </span>
               )}
@@ -222,7 +232,7 @@ export default function DesktopHeader({
               href={isAuthenticated ? "/profile" : "/login"}
               aria-label={isAuthenticated ? "Account" : "Sign In"}
               title={isAuthenticated ? "Account" : "Sign In"}
-              className="inline-flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-medium text-foreground/85 transition hover:bg-primary/15 hover:text-primary"
+              className="inline-flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-medium text-white transition hover:bg-white/10 hover:text-white"
             >
               <UserRound size={15} />
               <span className="hidden xl:inline">
@@ -230,35 +240,36 @@ export default function DesktopHeader({
               </span>
             </Link>
 
-            <ThemeToggle />
-
             <Link
               href="/cart"
               aria-label="Cart"
               title="Cart"
-              className="relative flex h-8 items-center gap-1.5 rounded-xl bg-primary/15 px-2.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+              className="relative flex h-8 items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-xs font-semibold text-white transition hover:bg-white/20 hover:text-white"
             >
               <ShoppingBag size={15} />
               <span>Cart</span>
               <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold text-secondary-foreground">
-                {cartCount > 99 ? "99+" : cartCount}
+                <CartCountBadge />
               </span>
             </Link>
           </div>
         </div>
 
         {/* Bottom Slim Category Strip */}
-        <nav
+        {/* <nav
           aria-label="Quick categories"
           className="flex items-center gap-1.5 overflow-x-auto border-t border-border/70 px-4 py-1.5 text-xs"
+        > */}
+        <nav
+          aria-label="Quick categories"
+          className="flex items-center gap-1.5 overflow-x-auto border-t border-border/70 px-4 py-1.5 text-xs lg:px-6"
         >
           <Link
             href="/shop"
-            className={`shrink-0 rounded-lg px-2.5 py-1 transition ${
-              isAllShopActive
-                ? "border border-primary/30 bg-primary/15 font-semibold text-primary"
-                : "font-medium text-foreground/85 hover:bg-primary/15 hover:text-primary"
-            }`}
+            className={`shrink-0 rounded-lg px-2.5 py-1 transition ${isAllShopActive
+              ? "border border-white/25 bg-white/15 font-semibold text-white"
+              : "font-medium text-white hover:bg-white/10 hover:text-white"
+              }`}
           >
             All
           </Link>
@@ -272,11 +283,10 @@ export default function DesktopHeader({
               <Link
                 key={category.slug}
                 href={href}
-                className={`shrink-0 rounded-lg px-2.5 py-1 transition ${
-                  isCategoryActive
-                    ? "border border-primary/30 bg-primary/15 font-semibold text-primary"
-                    : "font-medium text-foreground/80 hover:bg-primary/15 hover:text-primary"
-                }`}
+                className={`shrink-0 rounded-lg px-2.5 py-1 transition ${isCategoryActive
+                  ? "border border-white/25 bg-white/15 font-semibold text-white"
+                  : "font-medium text-white hover:bg-white/10 hover:text-white"
+                  }`}
               >
                 {category.name}
               </Link>
@@ -285,11 +295,10 @@ export default function DesktopHeader({
 
           <Link
             href="/shop?sort=newest"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 transition ${
-              isNewestActive
-                ? "border border-primary/30 bg-primary/15 font-semibold text-primary"
-                : "font-medium text-primary hover:bg-primary/15"
-            }`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 transition ${isNewestActive
+              ? "border border-white/25 bg-white/15 font-semibold text-white"
+              : "font-medium text-white hover:bg-white/10 hover:text-white"
+              }`}
           >
             <Sparkles size={12} />
             New Arrivals
@@ -297,11 +306,10 @@ export default function DesktopHeader({
 
           <Link
             href="/shop?flashSale=true"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-semibold text-secondary transition ${
-              isFlashSaleActive
-                ? "border border-secondary/40 bg-secondary/20"
-                : "border border-secondary/20 bg-secondary/10 hover:bg-secondary/20"
-            }`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-semibold text-white transition ${isFlashSaleActive
+              ? "border border-secondary/40 bg-secondary/20"
+              : "border border-secondary/20 bg-secondary/10 hover:bg-secondary/20"
+              }`}
           >
             <Flame size={12} />
             FLASH SALE

@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag, Trash2, ArrowLeft, LogIn } from "lucide-react";
-import { showConfirm, showError, showErrorToast, showSuccess } from "@/lib/sweetalert";
+import { showConfirm, showError, showSuccess } from "@/lib/sweetalert";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
+import ArrivalCards from "@/components/shared/arrival-cards";
 
 type WishlistProduct = {
   _id: string;
@@ -47,10 +48,6 @@ export default function WishlistPage() {
   const [retryCount, setRetryCount] = useState(0);
 
   const loadWishlist = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    setUnauthorized(false);
-
     try {
       const response = await fetch("/api/wishlist", {
         method: "GET",
@@ -78,10 +75,10 @@ export default function WishlistPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setWishlistIdsFromServer]);
 
   useEffect(() => {
-    void loadWishlist();
+    void Promise.resolve().then(loadWishlist);
   }, [loadWishlist, retryCount]);
 
   async function removeItem(productId: string) {
@@ -202,18 +199,13 @@ export default function WishlistPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground transition hover:border-red-300 hover:text-red-600 disabled:opacity-50"
             >
               <Trash2 className="h-4 w-4" />
-              {clearing ? "Clearing..." : "Clear wishlist"}
+              {"Clear wishlist"}
             </button>
           )}
         </header>
 
         {loading && (
-          <div className="rounded-2xl border border-border bg-card p-12 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            <p className="mt-4 text-sm text-muted-foreground">
-              Loading your wishlist...
-            </p>
-          </div>
+          <ArrivalCards count={6} />
         )}
 
         {!loading && unauthorized && (
@@ -243,7 +235,12 @@ export default function WishlistPage() {
             <p className="mt-2 text-sm text-muted-foreground">{error}</p>
             <button
               type="button"
-              onClick={() => setRetryCount((count) => count + 1)}
+              onClick={() => {
+                setLoading(true);
+                setError("");
+                setUnauthorized(false);
+                setRetryCount((count) => count + 1);
+              }}
               className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
             >
               Try Again

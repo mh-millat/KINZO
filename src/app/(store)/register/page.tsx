@@ -45,7 +45,7 @@ export default function RegisterPage() {
             if (!response.ok || !data?.success) {
                 failureMessage = response.status === 409
                     ? "An account with this email may already exist. Try logging in."
-                    : "Registration failed. Please check your information and try again."; 
+                    : "Registration failed. Please check your information and try again.";
                 throw new Error("REGISTRATION_FAILED");
             }
 
@@ -186,7 +186,7 @@ export default function RegisterPage() {
                         disabled={loading}
                         className="w-full rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        {loading ? "Creating account..." : "Create Account"}
+                        {"Create Account"}
                     </button>
                 </form>
 

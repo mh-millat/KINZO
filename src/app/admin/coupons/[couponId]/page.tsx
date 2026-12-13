@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { showError } from "@/lib/sweetalert";
+import ArrivalCards from "@/components/shared/arrival-cards";
 
 type Coupon = {
   _id: string;
@@ -192,7 +193,7 @@ export default function CouponDetailPage() {
   if (loading) {
     return (
       <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-        Loading coupon details...
+
       </div>
     );
   }
@@ -352,8 +353,8 @@ export default function CouponDetailPage() {
           </span>
         </div>
 
-        {usageLoading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Loading usage history...</div>
+        {usageLoading && !report?.data.length ? (
+          <ArrivalCards layout="compact-rows" count={3} className="p-4" />
         ) : !report?.data.length ? (
           <div className="p-10 text-center">
             <p className="font-medium text-foreground">No usage yet</p>

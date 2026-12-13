@@ -2,6 +2,7 @@
 
 import { ObjectId, type Document } from "mongodb";
 import { getCollection } from "@/lib/database";
+import { getCachedStorefrontData } from "@/lib/cache/storefront-cache.service";
 
 type ProductDoc = Document & {
     _id: ObjectId;
@@ -53,7 +54,7 @@ function safePrice(value: unknown): number | null {
         : null;
 }
 
-export async function getStoreProductDetails(slug: string) {
+async function loadStoreProductDetails(slug: string) {
     const products = await getCollection<ProductDoc>("products");
 
     const product = await products.findOne(
@@ -245,6 +246,14 @@ export async function getStoreProductDetails(slug: string) {
         images: productImages,
         variants: variantDetails,
     };
+}
+
+export async function getStoreProductDetails(slug: string) {
+    return getCachedStorefrontData(
+        `kinzo:cache:storefront:product:${encodeURIComponent(slug)}`,
+        20,
+        () => loadStoreProductDetails(slug),
+    );
 }
 
 
