@@ -20,8 +20,14 @@ type OrderRow = {
   status: OrderStatus;
   paymentStatus: string;
   paymentMethod: string | null;
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingChargeMinor: number;
+  taxMinor: number;
   totalMinor: number;
+  couponCodes: string[];
   currency: string;
+  shippingAddress: Record<string, unknown> | null;
   confirmedAt?: string | null;
   createdAt: string;
   customer: {
@@ -41,6 +47,8 @@ type OrderRow = {
     sku: string | null;
     quantity: number;
     unitPriceMinor: number;
+    discountMinor: number;
+    couponDiscounts: { code?: string; discountMinor?: number }[];
     lineTotalMinor: number;
   }[];
 };
@@ -459,8 +467,14 @@ export default function AdminOrdersBoard({
                             {order.customer?.name ?? "Customer"}
                           </p>
                           <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {order.customer?.phone ?? order.customer?.email ?? "—"}
+                            {order.customer?.phone ?? "—"}
                           </p>
+                          {typeof order.shippingAddress?.fullName === "string" && <p className="mt-1 text-[10px] text-muted-foreground">Delivery to: {order.shippingAddress.fullName}</p>}
+                          {typeof order.shippingAddress?.phone === "string" && <p className="text-[10px] text-muted-foreground">Delivery phone: {order.shippingAddress.phone}</p>}
+                          {order.customer?.email && <p className="mt-0.5 break-all text-[10px] text-muted-foreground">{order.customer.email}</p>}
+                          {order.shippingAddress && <p className="mt-1 max-w-64 break-words text-[10px] leading-4 text-muted-foreground">
+                            {[order.shippingAddress.addressLine1, order.shippingAddress.addressLine2, order.shippingAddress.area, order.shippingAddress.city, `Division: ${String(order.shippingAddress.division ?? order.shippingAddress.district ?? "—")}`].filter(Boolean).join(", ")}
+                          </p>}
                         </td>
 
                         <td className="px-4 py-3">
@@ -468,6 +482,12 @@ export default function AdminOrdersBoard({
                             <Package size={12} className="text-muted-foreground" />
                             {itemCount} {itemCount === 1 ? "item" : "items"}
                           </span>
+                          <div className="mt-1 max-w-56 space-y-0.5 text-[10px] leading-4 text-muted-foreground">
+                            {order.items.map((item, index) => <div key={`${item.productName}-${index}`} className="break-words">
+                              <p>{item.productName} × {item.quantity} · {formatPrice(item.unitPriceMinor)} each · {formatPrice(item.lineTotalMinor)} line total</p>
+                              {item.discountMinor > 0 && <p className="text-emerald-700">Discount −{formatPrice(item.discountMinor)}{item.couponDiscounts.length ? ` (${item.couponDiscounts.map((discount) => discount.code).filter(Boolean).join(", ")})` : ""}</p>}
+                            </div>)}
+                          </div>
                         </td>
 
                         <td className="px-4 py-3">
@@ -477,6 +497,7 @@ export default function AdminOrdersBoard({
                           <span className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusClass(order.paymentStatus)}`}>
                             {order.paymentStatus}
                           </span>
+                          {order.couponCodes.length > 0 && <p className="mt-1 max-w-40 break-words text-[10px] text-emerald-700">Coupon: {order.couponCodes.join(", ")}</p>}
                         </td>
 
                         <td className="px-4 py-3">
@@ -485,8 +506,13 @@ export default function AdminOrdersBoard({
                           </span>
                         </td>
 
-                        <td className="px-4 py-3 font-semibold tabular-nums text-foreground">
-                          {formatPrice(order.totalMinor)}
+                        <td className="px-4 py-3 text-foreground">
+                          <p className="font-semibold tabular-nums">{formatPrice(order.totalMinor)}</p>
+                          <div className="mt-1 space-y-0.5 text-[10px] leading-4 text-muted-foreground">
+                            <p>Subtotal {formatPrice(order.subtotalMinor)}</p>
+                            <p>Discount −{formatPrice(order.discountMinor)}</p>
+                            <p>Delivery {formatPrice(order.shippingChargeMinor)} · Tax {formatPrice(order.taxMinor)}</p>
+                          </div>
                         </td>
 
                         <td className="px-4 py-3">

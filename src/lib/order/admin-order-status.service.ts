@@ -17,6 +17,7 @@ type OrderDocument = Document & {
     paymentStatus: string;
     paymentMethod: string;
     couponCode?: string | null;
+    couponCodes?: string[];
     adminNote?: string | null;
     shippingChargeMinor: number;
 };
@@ -218,62 +219,28 @@ export async function updateAdminOrder(
                     );
                 }
 
-                const couponUsage = await couponUsages.findOne(
-                    { orderId: id },
-                    { session }
-                );
-
-                if (order.couponCode) {
-                    const userMatches = order.userId
-                        ? Boolean(couponUsage?.userId && couponUsage.userId.equals(order.userId))
-                        : couponUsage?.userId == null;
-
-                    if (
-                        !couponUsage ||
-                        !userMatches
-                    ) {
-                        throw new AdminOrderError(
-                            "Verified coupon usage record not found"
-                        );
-                    }
-
-                    const couponUpdate = await coupons.updateOne(
-                        {
-                            _id: couponUsage.couponId,
-                            code: order.couponCode,
-                            usedCount: { $gte: 1 },
-                        },
-                        {
-                            $inc: { usedCount: -1 },
-                            $set: { updatedAt: now },
-                        },
-                        { session }
-                    );
-
-                    if (couponUpdate.modifiedCount !== 1) {
-                        throw new AdminOrderError(
-                            "Coupon usage counter could not be released"
-                        );
-                    }
-
-                    const usageDelete = await couponUsages.deleteOne(
-                        {
-                            _id: couponUsage._id,
-                            orderId: id,
-                            userId: order.userId,
-                        },
-                        { session }
-                    );
-
-                    if (usageDelete.deletedCount !== 1) {
-                        throw new AdminOrderError(
-                            "Coupon usage record could not be released"
-                        );
-                    }
-                } else if (couponUsage) {
-                    throw new AdminOrderError(
-                        "Unexpected coupon usage record found"
-                    );
+                const couponUsagesForOrder = await couponUsages.find({ orderId: id }, { session }).toArray();
+                const couponCodes = order.couponCodes?.length ? order.couponCodes : order.couponCode ? order.couponCode.split(", ") : [];
+                if (couponUsagesForOrder.length !== couponCodes.length) {
+                    if (couponUsagesForOrder.length || couponCodes.length) throw new AdminOrderError("Coupon usage records do not match this order");
+                }
+                const usagePairs = await Promise.all(couponUsagesForOrder.map(async (usage) => ({
+                    usage,
+                    coupon: await coupons.findOne({ _id: usage.couponId }, { session, projection: { code: 1 } }),
+                })));
+                const usageCodes = usagePairs.map(({ coupon }) => coupon?.code).filter((code): code is string => typeof code === "string");
+                if (usageCodes.length !== couponCodes.length || [...usageCodes].sort().join("\0") !== [...couponCodes].sort().join("\0")) {
+                    throw new AdminOrderError("Coupon usage records do not match this order");
+                }
+                for (const { usage, coupon } of usagePairs) {
+                    const code = coupon?.code;
+                    if (typeof code !== "string") throw new AdminOrderError("Verified coupon usage record not found");
+                    const userMatches = order.userId ? Boolean(usage.userId && usage.userId.equals(order.userId)) : usage.userId == null;
+                    if (!userMatches) throw new AdminOrderError("Coupon usage user mismatch");
+                    const couponUpdate = await coupons.updateOne({ _id: usage.couponId, code, usedCount: { $gte: 1 } }, { $inc: { usedCount: -1 }, $set: { updatedAt: now } }, { session });
+                    if (couponUpdate.modifiedCount !== 1) throw new AdminOrderError("Coupon usage counter could not be released");
+                    const usageDelete = await couponUsages.deleteOne({ _id: usage._id, orderId: id, userId: order.userId }, { session });
+                    if (usageDelete.deletedCount !== 1) throw new AdminOrderError("Coupon usage record could not be released");
                 }
 
                 update.cancelledAt = now;

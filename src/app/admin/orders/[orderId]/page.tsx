@@ -27,6 +27,8 @@ type OrderDetails = {
     totalMinor: number;
     currency: string;
     couponCode: string | null;
+    couponCodes: string[];
+    couponDiscountBreakdown: { code: string; eligibleSubtotalMinor: number; discountMinor: number; itemDiscounts: { itemId: string; productName: string | null; discountMinor: number }[] }[];
     deliveryZoneName: string | null;
     shippingAddress: Address;
     billingAddress: Address;
@@ -56,6 +58,7 @@ type OrderDetails = {
     quantity: number;
     unitPriceMinor: number;
     discountMinor: number;
+    couponDiscounts: { code: string; discountMinor: number }[];
     lineTotalMinor: number;
   }[];
   payments: {
@@ -145,12 +148,14 @@ function statusClass(status: string) {
 function displayAddress(address: Address) {
   if (!address) return [];
 
-  return Object.entries(address).filter(
-    ([, value]) =>
+  return Object.entries(address)
+    .filter(([key, value]) =>
+      !(key === "district" && address.division) &&
       value !== null &&
       value !== undefined &&
       String(value).trim() !== ""
-  );
+    )
+    .map(([key, value]) => [key === "district" ? "division" : key, value] as [string, unknown]);
 }
 
 const nextStatuses: Record<string, string[]> = {
@@ -453,6 +458,8 @@ export default function AdminOrderDetailsPage() {
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatPrice(item.unitPriceMinor)} × {item.quantity}
                       </p>
+                      {item.discountMinor > 0 && <p className="mt-1 text-xs font-medium text-emerald-700">Item discount: −{formatPrice(item.discountMinor)}</p>}
+                      {item.couponDiscounts.map((discount, index) => <p key={`${discount.code}-${index}`} className="mt-1 text-xs text-emerald-700">{discount.code}: −{formatPrice(discount.discountMinor)}</p>)}
                     </div>
                     <p className="shrink-0 text-sm font-semibold tabular-nums">
                       {formatPrice(item.lineTotalMinor)}
@@ -560,12 +567,16 @@ export default function AdminOrderDetailsPage() {
                 <span className="text-muted-foreground">Discount</span>
                 <span className="tabular-nums">−{formatPrice(order.discountMinor)}</span>
               </div>
-              {order.couponCode && (
-                <div className="flex justify-between gap-3">
+              {(order.couponCodes.length ? order.couponCodes : order.couponCode ? [order.couponCode] : []).map((code) => (
+                <div key={code} className="flex justify-between gap-3">
                   <span className="text-muted-foreground">Coupon</span>
-                  <span className="font-medium">{order.couponCode}</span>
+                  <span className="font-medium">{code}</span>
                 </div>
-              )}
+              ))}
+              {order.couponDiscountBreakdown.map((coupon, index) => <div key={`${coupon.code}-${index}`} className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+                <div className="flex justify-between gap-3"><span>{coupon.code} discount</span><span className="font-semibold">−{formatPrice(coupon.discountMinor)}</span></div>
+                <p className="mt-1 text-[11px]">Eligible items: {coupon.itemDiscounts.map((item) => `${item.productName ?? "Item"} (−${formatPrice(item.discountMinor)})`).join(", ") || "—"}</p>
+              </div>)}
               <div className="flex justify-between gap-3">
                 <span className="text-muted-foreground">Delivery</span>
                 <span className="tabular-nums">{formatPrice(order.shippingChargeMinor)}</span>

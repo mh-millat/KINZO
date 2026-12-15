@@ -17,6 +17,7 @@ import { showErrorToast } from "@/lib/sweetalert";
 
 export type OptimisticAddToCartInput = {
   productId: string;
+  categoryId?: string;
   variantId?: string;
   quantity: number;
   unitPriceMinor: number;

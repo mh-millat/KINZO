@@ -332,6 +332,8 @@ model Order {
   totalMinor              Int
   currency                String
   couponCode              String?
+  couponCodes             String[]
+  couponDiscountBreakdown Json?
   shippingAddressSnapshot Json
   billingAddressSnapshot  Json?
   customerNote            String?
@@ -360,6 +362,7 @@ model OrderItem {
   quantity            Int
   unitPriceMinor      Int
   discountMinor       Int
+  couponDiscounts      Json?
   lineTotalMinor      Int
   createdAt           temporal.CreatedAt
 
@@ -465,10 +468,11 @@ model CouponUsage {
   id        ObjectId @id @map("_id")
   couponId  ObjectId
   userId    ObjectId?
-  orderId   ObjectId @unique
+  orderId   ObjectId
   createdAt temporal.CreatedAt
 
   @@index([couponId, userId])
+  @@index([orderId])
   @@map("coupon_usages")
 }
 

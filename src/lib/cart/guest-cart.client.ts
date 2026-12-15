@@ -3,6 +3,7 @@
 export type GuestCartItem = {
   _id: string;
   productId: string;
+  categoryId?: string;
   variantId?: string;
   quantity: number;
   unitPriceMinor: number;
@@ -61,6 +62,7 @@ export function writeGuestCartItems(items: GuestCartItem[]) {
 
 export function addGuestCartItem(input: {
   productId: string;
+  categoryId?: string;
   variantId?: string;
   quantity: number;
   unitPriceMinor: number;
@@ -80,6 +82,7 @@ export function addGuestCartItem(input: {
     );
     items[existingIndex] = {
       ...existing,
+      categoryId: input.categoryId ?? existing.categoryId,
       quantity: nextQty,
       unitPriceMinor: input.unitPriceMinor,
       productNameSnapshot: input.productNameSnapshot,
@@ -90,6 +93,7 @@ export function addGuestCartItem(input: {
     items.push({
       _id: id,
       productId: input.productId,
+      ...(input.categoryId ? { categoryId: input.categoryId } : {}),
       ...(input.variantId ? { variantId: input.variantId } : {}),
       quantity: Math.min(Math.max(1, input.quantity), Math.max(1, input.availableQty)),
       unitPriceMinor: input.unitPriceMinor,

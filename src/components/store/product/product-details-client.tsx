@@ -14,6 +14,17 @@ import {
 import { showErrorToast } from "@/lib/sweetalert";
 import { useStorefrontState } from "@/components/providers/storefront-state-provider";
 
+type ActiveCoupon = {
+    code: string;
+    discountType: "PERCENTAGE" | "FIXED";
+    discountValue: number;
+    minOrderAmountMinor: number;
+    maxDiscountAmountMinor: number | null;
+    applicableScope: "ALL" | "CATEGORY" | "PRODUCT";
+    categoryIds: string[];
+    productIds: string[];
+};
+
 type ProductImage = {
     imageUrl: string;
     altText: string;
@@ -36,6 +47,7 @@ type ProductDetails = {
     description: string;
     shortDescription: string | null;
     category: {
+        id: string;
         name: string;
         slug: string;
     };
@@ -62,6 +74,35 @@ export default function ProductDetailsClient({
     const [quantity, setQuantity] = useState(1);
     const [activeImage, setActiveImage] = useState(0);
     const [buyFocused, setBuyFocused] = useState(false);
+    const [coupons, setCoupons] = useState<ActiveCoupon[]>([]);
+    const [claimedCoupon, setClaimedCoupon] = useState("");
+    const [claimMessage, setClaimMessage] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+        void fetch("/api/coupons/active", { cache: "no-store" })
+            .then((response) => response.json())
+            .then((data) => {
+                if (!cancelled && data?.success && Array.isArray(data.coupons)) setCoupons(data.coupons);
+            })
+            .catch(() => { if (!cancelled) setCoupons([]); });
+        try { setClaimedCoupon(window.localStorage.getItem("claimedCouponCode") ?? ""); } catch { setClaimedCoupon(""); }
+        return () => { cancelled = true; };
+    }, []);
+
+    const productCoupons = coupons.filter((coupon) => coupon.applicableScope === "ALL"
+        || (coupon.applicableScope === "CATEGORY" && coupon.categoryIds.includes(product.category.id))
+        || (coupon.applicableScope === "PRODUCT" && coupon.productIds.includes(product.id)));
+
+    function claimCoupon(code: string) {
+        try { window.localStorage.setItem("claimedCouponCode", code); } catch {
+            setClaimMessage("Coupon could not be saved in this browser. You can still enter the code in your cart.");
+            return;
+        }
+        setClaimedCoupon(code);
+        setClaimMessage(`${code} saved. It will be applied when you open your cart.`);
+        window.setTimeout(() => setClaimMessage(""), 3200);
+    }
 
     useEffect(() => {
         const focusTarget = () => {
@@ -151,6 +192,7 @@ export default function ProductDetailsClient({
 
         void optimisticAddToCart({
             productId: product.id,
+            categoryId: product.category.id,
             ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
             quantity,
             unitPriceMinor: currentPrice,
@@ -181,6 +223,7 @@ export default function ProductDetailsClient({
 
         const added = await optimisticAddToCart({
             productId: product.id,
+            categoryId: product.category.id,
             ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
             quantity,
             unitPriceMinor: currentPrice,
@@ -286,6 +329,27 @@ export default function ProductDetailsClient({
                             </span>
                         )}
                     </div>
+
+                    {productCoupons.length > 0 && (
+                        <div className="mt-4 space-y-2" aria-label="Available offers">
+                            {productCoupons.map((coupon) => (
+                                <div key={coupon.code} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-primary">
+                                            {coupon.discountType === "PERCENTAGE" ? `${coupon.discountValue}% OFF` : `${formatPrice(coupon.discountValue)} OFF`} · {coupon.code}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                            Min {formatPrice(coupon.minOrderAmountMinor)}{coupon.maxDiscountAmountMinor ? ` · Max ${formatPrice(coupon.maxDiscountAmountMinor)}` : ""}
+                                        </p>
+                                    </div>
+                                    <button type="button" onClick={() => claimCoupon(coupon.code)} className="rounded-lg border border-primary/30 px-3 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10">
+                                        {claimedCoupon === coupon.code ? "✓ Claimed" : "Claim Coupon"}
+                                    </button>
+                                </div>
+                            ))}
+                            {claimMessage && <p role="status" className="text-[11px] text-secondary">{claimMessage}</p>}
+                        </div>
+                    )}
 
                     {product.hasVariants && (
                         <div className="mt-5">

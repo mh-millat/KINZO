@@ -10,6 +10,7 @@ import {
 } from "@/lib/database";
 
 import { getDeliveryCharge } from "@/lib/shipping/delivery-settings.service";
+import { calculateStackedCouponDiscounts, CouponDiscountError } from "@/lib/coupon/coupon-discount-engine";
 
 import type {
     CreateOrderInput,
@@ -88,6 +89,7 @@ export class OrderError extends Error {
 }
 
 type PreparedOrderItem = {
+    id: string;
     productId: ObjectId;
     variantId: ObjectId | null;
     categoryId: ObjectId;
@@ -99,6 +101,7 @@ type PreparedOrderItem = {
     lineSubtotalMinor: number;
     discountMinor: number;
     lineTotalMinor: number;
+    couponDiscounts: { code: string; discountMinor: number }[];
 };
 
 function assertSafeMoney(value: number, message: string) {
@@ -130,145 +133,6 @@ function generatePaymentTransactionId() {
 
     return `KZP-${Date.now()}-${random}`;
 }
-
-function calculateCouponDiscount(
-    eligibleSubtotalMinor: number,
-    coupon: CouponDocument
-): number {
-    assertSafeMoney(
-        eligibleSubtotalMinor,
-        "Invalid eligible subtotal"
-    );
-
-    if (eligibleSubtotalMinor <= 0) {
-        throw new OrderError("Invalid eligible subtotal");
-    }
-
-    if (
-        !Number.isSafeInteger(coupon.discountValue) ||
-        coupon.discountValue <= 0
-    ) {
-        throw new OrderError("Invalid coupon discount");
-    }
-
-    let discountMinor: number;
-
-    if (coupon.discountType === "PERCENTAGE") {
-        if (coupon.discountValue > 100) {
-            throw new OrderError("Invalid percentage discount");
-        }
-
-        const discount =
-            (
-                BigInt(eligibleSubtotalMinor) *
-                BigInt(coupon.discountValue)
-            ) / BigInt(100);
-
-        discountMinor = Number(discount);
-
-        if (coupon.maximumDiscountMinor != null) {
-            assertSafeMoney(
-                coupon.maximumDiscountMinor,
-                "Invalid maximum coupon discount"
-            );
-
-            discountMinor = Math.min(
-                discountMinor,
-                coupon.maximumDiscountMinor
-            );
-        }
-    } else if (coupon.discountType === "FIXED") {
-        if (coupon.maximumDiscountMinor != null) {
-            throw new OrderError("Invalid fixed coupon configuration");
-        }
-
-        discountMinor = coupon.discountValue;
-    } else {
-        throw new OrderError("Invalid coupon discount type");
-    }
-
-    discountMinor = Math.min(
-        discountMinor,
-        eligibleSubtotalMinor
-    );
-
-    assertSafeMoney(
-        discountMinor,
-        "Invalid coupon discount"
-    );
-
-    if (discountMinor <= 0) {
-        throw new OrderError(
-            "Coupon does not provide a valid discount"
-        );
-    }
-
-    return discountMinor;
-}
-
-
-function allocateCouponDiscount(
-    items: PreparedOrderItem[],
-    coupon: CouponDocument | null,
-    discountMinor: number
-) {
-    if (!coupon || discountMinor === 0) {
-        return;
-    }
-
-    const eligibleItems = items.filter((item) => {
-        return (
-            coupon.scope === "GLOBAL" || (coupon.scope === "CATEGORY" && coupon.categoryId?.equals(item.categoryId)) || (coupon.scope === "PRODUCT" && coupon.productIds?.some((id) => id.equals(item.productId)))
-        );
-    });
-
-    const eligibleSubtotal = eligibleItems.reduce(
-        (total, item) => total + item.lineSubtotalMinor,
-        0
-    );
-
-    if (eligibleSubtotal <= 0) {
-        throw new OrderError("No eligible products for this coupon");
-    }
-
-    let allocated = 0;
-
-    for (const item of eligibleItems) {
-        const share = Number(
-            (
-                BigInt(discountMinor) *
-                BigInt(item.lineSubtotalMinor)
-            ) / BigInt(eligibleSubtotal)
-        );
-
-        item.discountMinor = share;
-        allocated += share;
-    }
-
-    let remainder = discountMinor - allocated;
-
-    for (const item of eligibleItems) {
-        if (remainder <= 0) break;
-
-        const remainingCapacity =
-            item.lineSubtotalMinor - item.discountMinor;
-
-        const extra = Math.min(remainingCapacity, remainder);
-
-        item.discountMinor += extra;
-        remainder -= extra;
-    }
-
-    if (remainder !== 0) {
-        throw new OrderError("Unable to allocate coupon discount", 500);
-    }
-
-    for (const item of items) {
-        item.lineTotalMinor =
-            item.lineSubtotalMinor - item.discountMinor;
-    }
-}
-
 
 async function prepareOrderItems(
     cartItems: CartItemDocument[],
@@ -405,6 +269,7 @@ async function prepareOrderItems(
         );
 
         prepared.push({
+            id: cartItem._id.toString(),
             productId: product._id,
             variantId,
             categoryId: product.categoryId,
@@ -416,6 +281,7 @@ async function prepareOrderItems(
             lineSubtotalMinor,
             discountMinor: 0,
             lineTotalMinor: lineSubtotalMinor,
+            couponDiscounts: [],
         });
     }
 
@@ -602,6 +468,21 @@ async function validateAndReserveCoupon(
     return coupon;
 }
 
+async function validateAndReserveCoupons(
+    codes: string[],
+    userId: ObjectId | null,
+    session: import("mongodb").ClientSession,
+): Promise<CouponDocument[]> {
+    const normalized = codes.map((code) => code.trim().toUpperCase()).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+    if (new Set(normalized).size !== normalized.length) throw new OrderError("Duplicate coupon codes are not allowed");
+    const coupons: CouponDocument[] = [];
+    for (const code of normalized) {
+        const coupon = await validateAndReserveCoupon(code, userId, session);
+        if (coupon) coupons.push(coupon);
+    }
+    return coupons;
+}
+
 
 export async function createOrder(
     userId: string | null,
@@ -621,7 +502,7 @@ export async function createOrder(
             : generatePaymentTransactionId();
 
     // Resolve the admin-configured delivery charge.
-    const delivery = await getDeliveryCharge(address.district);
+        const delivery = await getDeliveryCharge(address.division);
 
     assertSafeMoney(
         delivery.chargeMinor,
@@ -653,7 +534,7 @@ export async function createOrder(
         throw new OrderError("Cart is empty");
     }
 
-    const couponCode = input.couponCode ?? null;
+    const couponCodes = input.couponCodes ?? (input.couponCode ? [input.couponCode] : []);
 
     return runMongoTransaction(async (session) => {
         let currentCart: CartDocument | null = null;
@@ -730,53 +611,34 @@ export async function createOrder(
 
         assertSafeMoney(subtotalMinor, "Order subtotal is too large");
 
-        const coupon = await validateAndReserveCoupon(
-            couponCode,
+        const coupons = await validateAndReserveCoupons(
+            couponCodes,
             userObjectId,
             session
         );
-
-        let eligibleSubtotalMinor = 0;
+        let couponDiscountBreakdown: ReturnType<typeof calculateStackedCouponDiscounts>["coupons"] = [];
         let discountMinor = 0;
-
-        if (coupon) {
-            eligibleSubtotalMinor = items.reduce(
-                (total, item) => {
-                    const eligible =
-                        coupon.scope === "GLOBAL" || (coupon.scope === "CATEGORY" && coupon.categoryId?.equals(item.categoryId)) || (coupon.scope === "PRODUCT" && coupon.productIds?.some((id) => id.equals(item.productId)));
-
-                    return eligible
-                        ? total + item.lineSubtotalMinor
-                        : total;
-                },
-                0
-            );
-
-            if (eligibleSubtotalMinor <= 0) {
-                throw new OrderError(
-                    "No eligible products in cart for this coupon"
+        if (coupons.length) {
+            let calculation: ReturnType<typeof calculateStackedCouponDiscounts>;
+            try {
+                calculation = calculateStackedCouponDiscounts(
+                    items.map((item) => ({ id: item.id, name: item.productNameSnapshot, productId: item.productId, categoryId: item.categoryId, lineSubtotalMinor: item.lineSubtotalMinor })),
+                    coupons,
                 );
+            } catch (error) {
+                if (error instanceof CouponDiscountError) throw new OrderError(error.message);
+                throw error;
             }
-
-            if (
-                eligibleSubtotalMinor <
-                coupon.minimumOrderMinor
-            ) {
-                throw new OrderError(
-                    "Minimum eligible order amount not reached"
-                );
+            couponDiscountBreakdown = calculation.coupons;
+            discountMinor = calculation.totalDiscountMinor;
+            const calculatedById = new Map(calculation.items.map((item) => [item.id, item]));
+            for (const item of items) {
+                const result = calculatedById.get(item.id);
+                if (!result) throw new OrderError("Unable to match coupon discount to order item", 500);
+                item.discountMinor = result.discountMinor;
+                item.lineTotalMinor = result.lineTotalMinor;
+                item.couponDiscounts = result.couponDiscounts;
             }
-
-            discountMinor = calculateCouponDiscount(
-                eligibleSubtotalMinor,
-                coupon
-            );
-
-            allocateCouponDiscount(
-                items,
-                coupon,
-                discountMinor
-            );
         }
 
         const taxMinor = 0;
@@ -815,7 +677,9 @@ export async function createOrder(
                 taxMinor,
                 totalMinor,
                 currency: "BDT",
-                couponCode: coupon?.code ?? null,
+                couponCode: coupons.map((coupon) => coupon.code).join(", ") || null,
+                couponCodes: coupons.map((coupon) => coupon.code),
+                couponDiscountBreakdown,
                 shippingAddressSnapshot: {
                     ...address,
                 },
@@ -845,25 +709,22 @@ export async function createOrder(
                 quantity: item.quantity,
                 unitPriceMinor: item.unitPriceMinor,
                 discountMinor: item.discountMinor,
+                couponDiscounts: item.couponDiscounts,
                 lineTotalMinor: item.lineTotalMinor,
                 createdAt: now,
             })),
             { session }
         );
 
-        if (coupon) {
+        if (coupons.length) {
             const usages = await getCollection("coupon_usages");
-
-            await usages.insertOne(
-                {
+            await usages.insertMany(coupons.map((coupon) => ({
                     _id: new ObjectId(),
                     couponId: coupon._id,
                     userId: userObjectId,
                     orderId,
                     createdAt: now,
-                },
-                { session }
-            );
+                })), { session });
         }
 
         const payments = await getCollection("payments");
@@ -916,7 +777,19 @@ export async function createOrder(
             shippingChargeMinor: delivery.chargeMinor,
             taxMinor,
             totalMinor,
-            couponCode: coupon?.code ?? null,
+            couponCode: coupons.map((coupon) => coupon.code).join(", ") || null,
+            couponCodes: coupons.map((coupon) => coupon.code),
+            couponDiscountBreakdown,
+            itemDiscountBreakdown: items.map((item) => ({
+                productId: item.productId.toString(),
+                categoryId: item.categoryId.toString(),
+                productName: item.productNameSnapshot,
+                quantity: item.quantity,
+                lineSubtotalMinor: item.lineSubtotalMinor,
+                discountMinor: item.discountMinor,
+                lineTotalMinor: item.lineTotalMinor,
+                couponDiscounts: item.couponDiscounts,
+            })),
             deliveryZoneName: delivery.zoneName,
             itemCount: items.length,
         };
@@ -961,6 +834,8 @@ export async function getUserOrders(userId: string) {
                 totalMinor: order.totalMinor,
                 currency: order.currency,
                 couponCode: order.couponCode,
+                couponCodes: order.couponCodes ?? (order.couponCode ? [order.couponCode] : []),
+                couponDiscountBreakdown: order.couponDiscountBreakdown ?? [],
                 shippingAddress: order.shippingAddressSnapshot,
                 createdAt: order.createdAt,
                 items: items.map((item) => ({
@@ -970,6 +845,7 @@ export async function getUserOrders(userId: string) {
                     quantity: item.quantity,
                     unitPriceMinor: item.unitPriceMinor,
                     discountMinor: item.discountMinor,
+                    couponDiscounts: item.couponDiscounts ?? [],
                     lineTotalMinor: item.lineTotalMinor,
                 })),
             };

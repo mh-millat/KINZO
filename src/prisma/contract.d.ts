@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d3a634f05df56e84fdd67638ac3456970fcd2907ce897b3235e6917a77dbec45'>;
+  StorageHashBase<'2032afea857dfeee9bccb1610678785d45da144ba56f958db2158ee62308b273'>;
 export type ExecutionHash =
   ExecutionHashBase<'7595d9cd53215863c4153a342dce683228dd77fbf6ea45024d5463b58fd8f92c'>;
 export type ProfileHash =
@@ -236,6 +236,8 @@ export namespace Models {
     cancelledAt: FieldOutputTypes['__unbound__']['Order']['cancelledAt'];
     confirmedAt: FieldOutputTypes['__unbound__']['Order']['confirmedAt'];
     couponCode: FieldOutputTypes['__unbound__']['Order']['couponCode'];
+    couponCodes: FieldOutputTypes['__unbound__']['Order']['couponCodes'];
+    couponDiscountBreakdown: FieldOutputTypes['__unbound__']['Order']['couponDiscountBreakdown'];
     createdAt: FieldOutputTypes['__unbound__']['Order']['createdAt'];
     currency: FieldOutputTypes['__unbound__']['Order']['currency'];
     customerNote: FieldOutputTypes['__unbound__']['Order']['customerNote'];
@@ -261,6 +263,7 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type unbound_OrderItem = {
+    couponDiscounts: FieldOutputTypes['__unbound__']['OrderItem']['couponDiscounts'];
     createdAt: FieldOutputTypes['__unbound__']['OrderItem']['createdAt'];
     discountMinor: FieldOutputTypes['__unbound__']['OrderItem']['discountMinor'];
     id: FieldOutputTypes['__unbound__']['OrderItem']['id'];
@@ -851,18 +854,17 @@ type ContractBase = Omit<
             readonly coupon_usages: {
               readonly indexes: readonly [
                 {
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'orderId_1';
-                  readonly unique: true;
-                },
-                {
                   readonly keys: readonly [
                     { readonly direction: 1; readonly field: 'couponId' },
                     { readonly direction: 1; readonly field: 'userId' },
                   ];
                   readonly kind: 'mongo-index';
                   readonly name: 'couponId_1_userId_1';
+                },
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'orderId_1';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -1230,6 +1232,18 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
+                    readonly couponDiscounts: {
+                      readonly bsonType: readonly [
+                        'object',
+                        'array',
+                        'string',
+                        'double',
+                        'int',
+                        'long',
+                        'bool',
+                        'null',
+                      ];
+                    };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly discountMinor: { readonly bsonType: 'int' };
                     readonly imageSnapshot: { readonly bsonType: readonly ['null', 'string'] };
@@ -1317,6 +1331,22 @@ type ContractBase = Omit<
                     readonly cancelledAt: { readonly bsonType: readonly ['null', 'date'] };
                     readonly confirmedAt: { readonly bsonType: readonly ['null', 'date'] };
                     readonly couponCode: { readonly bsonType: readonly ['null', 'string'] };
+                    readonly couponCodes: {
+                      readonly bsonType: 'array';
+                      readonly items: { readonly bsonType: 'string' };
+                    };
+                    readonly couponDiscountBreakdown: {
+                      readonly bsonType: readonly [
+                        'object',
+                        'array',
+                        'string',
+                        'double',
+                        'int',
+                        'long',
+                        'bool',
+                        'null',
+                      ];
+                    };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly currency: { readonly bsonType: 'string' };
                     readonly customerNote: { readonly bsonType: readonly ['null', 'string'] };
@@ -1354,6 +1384,7 @@ type ContractBase = Omit<
                   };
                   readonly required: readonly [
                     '_id',
+                    'couponCodes',
                     'createdAt',
                     'currency',
                     'discountMinor',
@@ -3110,6 +3141,15 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
+              readonly couponCodes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly couponDiscountBreakdown: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/json@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/date@1' };
@@ -3208,6 +3248,8 @@ type ContractBase = Omit<
                 readonly cancelledAt: { readonly field: 'cancelledAt' };
                 readonly confirmedAt: { readonly field: 'confirmedAt' };
                 readonly couponCode: { readonly field: 'couponCode' };
+                readonly couponCodes: { readonly field: 'couponCodes' };
+                readonly couponDiscountBreakdown: { readonly field: 'couponDiscountBreakdown' };
                 readonly createdAt: { readonly field: 'createdAt' };
                 readonly currency: { readonly field: 'currency' };
                 readonly customerNote: { readonly field: 'customerNote' };
@@ -3235,6 +3277,10 @@ type ContractBase = Omit<
           };
           readonly OrderItem: {
             readonly fields: {
+              readonly couponDiscounts: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/json@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/date@1' };
@@ -3288,6 +3334,7 @@ type ContractBase = Omit<
             readonly storage: {
               readonly collection: 'order_items';
               readonly fields: {
+                readonly couponDiscounts: { readonly field: 'couponDiscounts' };
                 readonly createdAt: { readonly field: 'createdAt' };
                 readonly discountMinor: { readonly field: 'discountMinor' };
                 readonly id: { readonly field: '_id' };

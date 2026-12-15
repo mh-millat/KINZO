@@ -3,6 +3,7 @@ import "server-only";
 import { ObjectId, type Document } from "mongodb";
 import { getCollection } from "@/lib/database";
 import { getStorefrontProductListing } from "@/lib/store/storefront-listing.service";
+import { getActiveCoupons } from "@/lib/coupon/active-coupons.service";
 
 export type KinzoProduct = {
     id: string;
@@ -34,15 +35,6 @@ export type KinzoCoupon = {
     productIds: string[];
     categoryId: string | null;
     appliesTo: string;
-};
-
-type CouponDoc = Document & Omit<KinzoCoupon, "productIds" | "categoryId"> & {
-    _id: ObjectId;
-    isActive: boolean;
-    usedCount: number;
-    usageLimit?: number | null;
-    productIds?: ObjectId[];
-    categoryId?: ObjectId | null;
 };
 
 export async function getCustomerProducts(search?: string, categoryId?: string, page = 1): Promise<KinzoProduct[]> {
@@ -121,35 +113,20 @@ export async function getCustomerSubcategories(parentId: string): Promise<KinzoC
 }
 
 export async function getActiveCustomerCoupons(): Promise<KinzoCoupon[]> {
-    const now = new Date();
-    const coupons = await getCollection<CouponDoc>("coupons");
-    const docs = await coupons.find({
-        isActive: true,
-        startsAt: { $lte: now },
-        expiresAt: { $gt: now },
-        $or: [{ usageLimit: null }, { $expr: { $lt: ["$usedCount", "$usageLimit"] } }],
-    }, {
-        projection: {
-            _id: 0, code: 1, description: 1, scope: 1, discountType: 1,
-            discountValue: 1, minimumOrderMinor: 1, maximumDiscountMinor: 1,
-            startsAt: 1, expiresAt: 1, productIds: 1, categoryId: 1,
-        },
-    }).toArray();
-    const productIds = [...new Set(docs.flatMap((coupon) => (coupon.productIds ?? []).map((id) => id.toString())))].map((id) => new ObjectId(id));
-    const categoryIds = [...new Set(docs.flatMap((coupon) => coupon.categoryId ? [coupon.categoryId] : []))];
-    const [productRows, categoryRows] = await Promise.all([
-        productIds.length ? getCollection<Document & { _id: ObjectId; name: string }>("products").then((collection) => collection.find({ _id: { $in: productIds }, status: "PUBLISHED" }, { projection: { _id: 1, name: 1 } }).toArray()) : Promise.resolve([]),
-        categoryIds.length ? getCollection<Document & { _id: ObjectId; name: string }>("categories").then((collection) => collection.find({ _id: { $in: categoryIds }, isActive: true }, { projection: { _id: 1, name: 1 } }).toArray()) : Promise.resolve([]),
-    ]);
-    const productNames = new Map(productRows.map(({ _id, name }) => [_id.toString(), name]));
-    const categoryNames = new Map(categoryRows.map(({ _id, name }) => [_id.toString(), name]));
-    return docs.map(({ code, description, scope, discountType, discountValue, minimumOrderMinor, maximumDiscountMinor, startsAt, expiresAt, productIds, categoryId }) => ({
-        code, description: description ?? null, scope, discountType, discountValue,
-        minimumOrderMinor, maximumDiscountMinor: maximumDiscountMinor ?? null,
-        startsAt, expiresAt, productIds: (productIds ?? []).map(String), categoryId: categoryId?.toString() ?? null,
-        appliesTo: scope === "GLOBAL" ? "All eligible products" : scope === "PRODUCT"
-            ? (productIds ?? []).map((id) => productNames.get(id.toString())).filter(Boolean).join(", ") || "Eligible products"
-            : categoryNames.get(categoryId?.toString() ?? "") ?? "Eligible category products",
+    const coupons = await getActiveCoupons();
+    return coupons.map((coupon) => ({
+        code: coupon.code,
+        description: coupon.description,
+        scope: coupon.applicableScope === "ALL" ? "GLOBAL" : coupon.applicableScope,
+        discountType: coupon.discountType,
+        discountValue: coupon.discountValue,
+        minimumOrderMinor: coupon.minimumOrderMinor,
+        maximumDiscountMinor: coupon.maximumDiscountMinor,
+        startsAt: coupon.startsAt,
+        expiresAt: coupon.expiresAt,
+        productIds: coupon.productIds,
+        categoryId: coupon.categoryIds[0] ?? null,
+        appliesTo: coupon.appliesTo,
     }));
 }
 
@@ -175,8 +152,7 @@ export function productAction(product: KinzoProduct) {
 
 export function eligibleCoupons(coupons: KinzoCoupon[], context?: { productId?: string; categoryId?: string; subtotalMinor?: number }) {
     if (!context) return [];
-    return coupons.filter((coupon) => coupon.minimumOrderMinor <= (context.subtotalMinor ?? 0)
-        && (coupon.scope === "GLOBAL"
+    return coupons.filter((coupon) => coupon.scope === "GLOBAL"
             || (coupon.scope === "PRODUCT" && !!context.productId && coupon.productIds.includes(context.productId))
-            || (coupon.scope === "CATEGORY" && !!context.categoryId && coupon.categoryId === context.categoryId)));
+            || (coupon.scope === "CATEGORY" && !!context.categoryId && coupon.categoryId === context.categoryId));
 }

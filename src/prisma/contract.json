@@ -1728,6 +1728,23 @@
                   "kind": "scalar"
                 }
               },
+              "couponCodes": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "couponDiscountBreakdown": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1902,6 +1919,12 @@
                 "couponCode": {
                   "field": "couponCode"
                 },
+                "couponCodes": {
+                  "field": "couponCodes"
+                },
+                "couponDiscountBreakdown": {
+                  "field": "couponDiscountBreakdown"
+                },
                 "createdAt": {
                   "field": "createdAt"
                 },
@@ -1973,6 +1996,13 @@
           },
           "OrderItem": {
             "fields": {
+              "couponDiscounts": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -2062,6 +2092,9 @@
             "storage": {
               "collection": "order_items",
               "fields": {
+                "couponDiscounts": {
+                  "field": "couponDiscounts"
+                },
                 "createdAt": {
                   "field": "createdAt"
                 },
@@ -4380,17 +4413,6 @@
                   "keys": [
                     {
                       "direction": 1,
-                      "field": "orderId"
-                    }
-                  ],
-                  "kind": "mongo-index",
-                  "name": "orderId_1",
-                  "unique": true
-                },
-                {
-                  "keys": [
-                    {
-                      "direction": 1,
                       "field": "couponId"
                     },
                     {
@@ -4400,6 +4422,16 @@
                   ],
                   "kind": "mongo-index",
                   "name": "couponId_1_userId_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "orderId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "orderId_1"
                 }
               ],
               "kind": "mongo-collection",
@@ -5027,6 +5059,18 @@
                     "_id": {
                       "bsonType": "objectId"
                     },
+                    "couponDiscounts": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "bsonType": "date"
                     },
@@ -5188,6 +5232,24 @@
                         "string"
                       ]
                     },
+                    "couponCodes": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "string"
+                      }
+                    },
+                    "couponDiscountBreakdown": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "bsonType": "date"
                     },
@@ -5284,6 +5346,7 @@
                   },
                   "required": [
                     "_id",
+                    "couponCodes",
                     "createdAt",
                     "currency",
                     "discountMinor",
@@ -6724,7 +6787,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "d3a634f05df56e84fdd67638ac3456970fcd2907ce897b3235e6917a77dbec45"
+    "storageHash": "2032afea857dfeee9bccb1610678785d45da144ba56f958db2158ee62308b273"
   },
   "execution": {
     "executionHash": "7595d9cd53215863c4153a342dce683228dd77fbf6ea45024d5463b58fd8f92c",

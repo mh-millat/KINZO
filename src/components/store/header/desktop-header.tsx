@@ -120,10 +120,10 @@ export default function DesktopHeader({
     // <header className="sticky top-0 z-40 hidden px-3  lg:px-6 md:block">
     <header className="sticky top-0 z-40 hidden w-full md:block">
       {/* <div className="glass-nav mx-auto w-full max-w-[1680px] overflow-visible"> */}
-      <div className="glass-nav w-full overflow-visible rounded-none border-x-0">
+      <div className="glass-nav w-full p-1 overflow-visible rounded-none border-x-0">
         {/* Top Tier */}
         {/* <div className="flex h-13 items-center justify-between gap-4 px-4"> */}
-        <div className="flex h-14 items-center justify-between gap-4 px-4 lg:px-6">
+        <div className="flex h-14 items-center justify-between gap-4 px-4 lg:px-6 ml-6">
           <Link href="/" className="flex shrink-0 items-center">
             <KinzoLogo />
           </Link>
@@ -262,7 +262,7 @@ export default function DesktopHeader({
         > */}
         <nav
           aria-label="Quick categories"
-          className="flex items-center gap-1.5 overflow-x-auto border-t border-border/70 px-4 py-1.5 text-xs lg:px-6"
+          className="flex items-center gap-1.5 overflow-x-auto border-t border-border/70 px-4 py-0.5 justify-center text-xs lg:px-6"
         >
           <Link
             href="/shop"
@@ -304,7 +304,7 @@ export default function DesktopHeader({
             New Arrivals
           </Link>
 
-          <Link
+          {/* <Link
             href="/shop?flashSale=true"
             className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-semibold text-white transition ${isFlashSaleActive
               ? "border border-secondary/40 bg-secondary/20"
@@ -313,7 +313,21 @@ export default function DesktopHeader({
           >
             <Flame size={12} />
             FLASH SALE
-          </Link>
+          </Link> */}
+          <Link
+  href="/shop?flashSale=true"
+  className={`group inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tracking-wide transition ${
+    isFlashSaleActive
+      ? "border border-amber-300/50 bg-white/15 text-amber-200 shadow-sm"
+      : "border border-amber-300/25 bg-white/10 text-white hover:border-amber-300/45 hover:bg-white/15 hover:text-amber-100"
+  }`}
+>
+  <Flame
+    size={13}
+    className="shrink-0 fill-amber-300/80 text-amber-500 transition-transform duration-200 group-hover:scale-110"
+  />
+  <span>FLASH SALE</span>
+</Link>
         </nav>
       </div>
     </header>

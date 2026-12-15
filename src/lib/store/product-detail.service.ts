@@ -232,6 +232,7 @@ async function loadStoreProductDetails(slug: string) {
         description: product.description,
         shortDescription: product.shortDescription ?? null,
         category: {
+            id: category._id.toString(),
             name: category.name,
             slug: category.slug,
         },

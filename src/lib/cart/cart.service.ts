@@ -27,6 +27,7 @@ type CartItemDocument = Document & {
 type ProductDocument = Document & {
     _id: ObjectId;
     name: string;
+    categoryId: ObjectId;
     basePriceMinor: number;
     currency: string;
     status: string;
@@ -220,7 +221,7 @@ export async function getCart(userId: string) {
             await Promise.all([
                 products.find(
                     { _id: { $in: productIds }, status: "PUBLISHED" },
-                    { projection: { _id: 1, name: 1, basePriceMinor: 1, currency: 1 } },
+                    { projection: { _id: 1, name: 1, categoryId: 1, basePriceMinor: 1, currency: 1 } },
                 ).toArray(),
 
                 variants.find(
@@ -404,6 +405,7 @@ export async function getCart(userId: string) {
         if (availableQty < item.quantity) {
             return {
                 ...item,
+                categoryId: product.categoryId?.toString(),
                 unitPriceMinor,
                 productNameSnapshot,
                 imageSnapshot,
@@ -415,6 +417,7 @@ export async function getCart(userId: string) {
 
         return {
             ...item,
+            categoryId: product.categoryId?.toString(),
             unitPriceMinor,
             productNameSnapshot,
             imageSnapshot,

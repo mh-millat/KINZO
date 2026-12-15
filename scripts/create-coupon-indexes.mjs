@@ -120,12 +120,11 @@ async function createCouponIndexes(db) {
 
   console.log(`Coupon code index ready: ${couponCodeIndex}`);
 
+  const existingOrderIndex = (await usages.listIndexes().toArray()).find((index) => index.name === "uniq_coupon_usages_order");
+  if (existingOrderIndex) await usages.dropIndex("uniq_coupon_usages_order");
   const usageOrderIndex = await usages.createIndex(
     { orderId: 1 },
-    {
-      unique: true,
-      name: "uniq_coupon_usages_order",
-    }
+    { name: "idx_coupon_usages_order" }
   );
 
   console.log(`Coupon usage order index ready: ${usageOrderIndex}`);

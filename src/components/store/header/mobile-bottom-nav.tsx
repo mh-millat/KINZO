@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Home,
   LayoutGrid,
   ShoppingCart,
   Heart,
-  MoreHorizontal,
+  Menu,
   Package,
   Tags,
   UserRound,
@@ -41,50 +42,65 @@ export default function MobileBottomNav({
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-  return (
-    <nav className="glass-nav fixed inset-x-0 bottom-0 z-50 rounded-none border-x-0 border-b-0 md:hidden">
-      {moreOpen && (
-        <div id="mobile-more-menu" className="glass-card absolute inset-x-0 bottom-full rounded-b-none rounded-t-2xl border-b-0 shadow-lg">
-          <div className="mx-auto max-h-[65vh] max-w-lg space-y-1 overflow-y-auto p-4">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Explore KINZO
-            </p>
+  const menuLayer = moreOpen && typeof document !== "undefined"
+    ? createPortal(
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMoreOpen(false)}
+            className="fixed inset-x-0 top-0 z-[70] h-[calc(100dvh-56px-env(safe-area-inset-bottom))] cursor-default bg-black/20 md:hidden"
+          />
+          <div
+            id="mobile-more-menu"
+            className="glass-card fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-[90] rounded-b-none rounded-t-2xl border-b-0 shadow-lg md:hidden"
+          >
+            <div className="mx-auto max-h-[65vh] max-w-lg space-y-1 overflow-y-auto p-4">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Explore KINZO
+              </p>
 
-            <Link href="/shop?sort=newest" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
-              <Package size={16} /> New Arrivals
-            </Link>
-            <Link href="/shop?flashSale=true" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-secondary hover:bg-secondary/10">
-              <Tags size={16} /> Flash Sale
-            </Link>
-            <Link href="/account" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
-              <Package size={16} /> Track Order
-            </Link>
-            <Link href="/profile" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
-              <UserRound size={16} /> Profile
-            </Link>
+              <Link href="/shop?sort=newest" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
+                <Package size={16} /> New Arrivals
+              </Link>
+              <Link href="/shop?flashSale=true" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-secondary hover:bg-secondary/10">
+                <Tags size={16} /> Flash Sale
+              </Link>
+              <Link href="/account" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
+                <Package size={16} /> Track Order
+              </Link>
+              <Link href="/profile" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-medium text-foreground hover:bg-muted">
+                <UserRound size={16} /> Profile
+              </Link>
 
-            {categories.length > 0 && (
-              <>
-                <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Categories
-                </p>
-                {categories.map((category) => (
-                  <Link
-                    key={category.slug}
-                    href={`/categories/${encodeURIComponent(category.slug)}`}
-                    onClick={() => setMoreOpen(false)}
-                    className="block rounded-lg px-3 py-2 text-xs text-foreground hover:bg-muted"
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </>
-            )}
+              {categories.length > 0 && (
+                <>
+                  <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Categories
+                  </p>
+                  {categories.map((category) => (
+                    <Link
+                      key={category.slug}
+                      href={`/categories/${encodeURIComponent(category.slug)}`}
+                      onClick={() => setMoreOpen(false)}
+                      className="block rounded-lg px-3 py-2 text-xs text-foreground hover:bg-muted"
+                    >
+                      {category.name}
+                    </Link>
+                  ))}
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        </>,
+        document.body,
+      )
+    : null;
 
-      <div className="mx-auto flex max-w-lg items-center justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+  return (
+    <>
+      <nav className="glass-nav isolate fixed inset-x-0 bottom-0 z-[80] rounded-none border-x-0 border-b-0 md:hidden">
+        <div className="relative z-10 mx-auto flex max-w-lg items-center justify-around px-2 pb-[env(safe-area-inset-bottom)]">
         {navItems.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
@@ -119,15 +135,21 @@ export default function MobileBottomNav({
 
         <button
           type="button"
-          onClick={() => setMoreOpen(!moreOpen)}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setMoreOpen((open) => !open);
+          }}
+          aria-label={moreOpen ? "Close menu" : "Open menu"}
           aria-expanded={moreOpen}
           aria-controls="mobile-more-menu"
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] text-foreground/65 transition-colors hover:text-primary"
+          className="pointer-events-auto relative z-10 flex min-h-[40px] min-w-[40px] flex-1 touch-manipulation items-center justify-center py-2.5 text-foreground/65 transition-colors hover:text-primary"
         >
-          {moreOpen ? <X size={19} /> : <MoreHorizontal size={19} />}
-          <span>More</span>
+          {moreOpen ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
         </button>
-      </div>
-    </nav>
+        </div>
+      </nav>
+      {menuLayer}
+    </>
   );
 }

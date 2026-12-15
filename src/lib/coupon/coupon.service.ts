@@ -788,28 +788,26 @@ export async function getCouponUsageReport(
 
         usages.aggregate([
             { $match: { couponId: id } },
-            {
-                $lookup: {
-                    from: "orders",
-                    localField: "orderId",
-                    foreignField: "_id",
-                    as: "order",
-                },
-            },
-            {
-                $group: {
-                    _id: null,
-                    totalUses: { $sum: 1 },
-                    totalDiscountMinor: {
-                        $sum: {
-                            $ifNull: [
-                                { $arrayElemAt: ["$order.discountMinor", 0] },
-                                0,
-                            ],
+            { $lookup: { from: "orders", localField: "orderId", foreignField: "_id", as: "order" } },
+            { $project: {
+                couponDiscountMinor: {
+                    $let: {
+                        vars: {
+                            matching: {
+                                $filter: {
+                                    input: { $ifNull: [{ $arrayElemAt: ["$order.couponDiscountBreakdown", 0] }, []] },
+                                    as: "entry",
+                                    cond: { $eq: ["$$entry.code", coupon.code] },
+                                },
+                            },
+                            orderCode: { $arrayElemAt: ["$order.couponCode", 0] },
+                            orderDiscount: { $arrayElemAt: ["$order.discountMinor", 0] },
                         },
+                        in: { $ifNull: [{ $arrayElemAt: ["$$matching.discountMinor", 0] }, { $cond: [{ $eq: ["$$orderCode", coupon.code] }, "$$orderDiscount", 0] }] },
                     },
                 },
-            },
+            } },
+            { $group: { _id: null, totalUses: { $sum: 1 }, totalDiscountMinor: { $sum: "$couponDiscountMinor" } } },
         ]).toArray(),
     ]);
 
@@ -824,7 +822,7 @@ export async function getCouponUsageReport(
     const [orderDocuments, userDocuments] = await Promise.all([
         orderIds.length
             ? orders.find({ _id: { $in: orderIds } })
-                .project({ orderNumber: 1, couponCode: 1, discountMinor: 1, totalMinor: 1 })
+                .project({ orderNumber: 1, couponCode: 1, couponDiscountBreakdown: 1, discountMinor: 1, totalMinor: 1 })
                 .toArray()
             : [],
 
@@ -843,10 +841,7 @@ export async function getCouponUsageReport(
         userDocuments.map((user) => [user._id.toString(), user])
     );
 
-    const report = summary[0] ?? {
-        totalUses: 0,
-        totalDiscountMinor: 0,
-    };
+    const report = summary[0] ?? { totalUses: 0, totalDiscountMinor: 0 };
 
     return {
         coupon: {
@@ -877,7 +872,10 @@ export async function getCouponUsageReport(
                 orderId: usage.orderId?.toString() ?? null,
                 orderNumber: order?.orderNumber ?? null,
                 couponCode: order?.couponCode ?? coupon.code,
-                discountMinor: order?.discountMinor ?? 0,
+                discountMinor: (() => {
+                    const breakdown = Array.isArray(order?.couponDiscountBreakdown) ? order.couponDiscountBreakdown as { code?: string; discountMinor?: number }[] : [];
+                    return breakdown.find((entry) => entry.code === coupon.code)?.discountMinor ?? (order?.couponCode === coupon.code ? order.discountMinor : 0);
+                })(),
                 orderTotalMinor: order?.totalMinor ?? null,
                 usedAt: usage.createdAt ?? null,
                 customer: user

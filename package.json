@@ -17,7 +17,8 @@
     "db:index:orders": "node scripts/create-order-indexes.mjs",
     "db:index:admin-audit": "node scripts/create-admin-audit-indexes.mjs",
     "db:index:sessions": "node scripts/create-session-indexes.mjs",
-    "db:index:storefront": "node scripts/create-storefront-indexes.mjs"
+    "db:index:storefront": "node scripts/create-storefront-indexes.mjs",
+    "db:index:coupons": "node scripts/create-coupon-indexes.mjs"
   },
   "dependencies": {
     "@prisma/orm-mongo": "^8.0.0-rc.25",

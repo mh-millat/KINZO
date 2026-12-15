@@ -1,3 +1,5 @@
+
+
 import Link from "next/link";
 import { Truck, ShieldCheck } from "lucide-react";
 import KinzoLogo from "@/components/shared/kinzo-logo";
@@ -9,7 +11,10 @@ export default function StoreFooter() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Column 1: Brand */}
           <div className="space-y-3">
-            <Link href="/" className="inline-flex  shadow-sm">
+            <Link
+              href="/"
+              className="ml-3 inline-flex items-center shadow-sm sm:ml-4"
+            >
               <KinzoLogo />
             </Link>
             <p className="text-xs leading-relaxed text-muted-foreground">

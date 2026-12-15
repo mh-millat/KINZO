@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/security/rate-limit.service";
 import { confusionReply } from "./guardrails";
-import { findCustomerCategory, getActiveCustomerCoupons, getAllCustomerProducts, getCustomerProducts, getCustomerSubcategories, matchProducts } from "./data";
+import { eligibleCoupons, findCustomerCategory, getActiveCustomerCoupons, getAllCustomerProducts, getCustomerProducts, getCustomerSubcategories, matchProducts } from "./data";
 import { understandCustomerQuery, type CustomerIntent } from "./intent";
 import { detectFAQLanguage, findFAQAnswer } from "./faq-config";
 import { getDeliverySettings } from "@/lib/shipping/delivery-settings.service";
@@ -105,8 +105,30 @@ export async function GET(request: NextRequest) {
         if (intent.intent === "category_overview") return navigation("/categories", navigationReply(intent.language, "categories"));
         if (intent.intent === "brand_overview") return navigation("/brands", intent.language === "en" ? "Showing the available brands." : intent.language === "banglish" ? "Available brand-gulo dekhacchi." : "ওয়েবসাইটের ব্র্যান্ডগুলো দেখাচ্ছি।");
         if (intent.intent === "coupons") {
-            const coupons = await getActiveCustomerCoupons();
-            return NextResponse.json({ success: true, data: { coupons, ...(coupons.length ? {} : { reply: intent.language === "en" ? "There are no active coupons right now." : intent.language === "banglish" ? "Ekhon kono active coupon nei." : "বর্তমানে কোনো সক্রিয় কুপন নেই।" }) } });
+            const allCoupons = await getActiveCustomerCoupons();
+            let coupons = allCoupons;
+            if (intent.searchTerm) {
+                const products = matchProducts(await getCustomerProducts(intent.searchTerm), { nameOrType: intent.searchTerm });
+                if (products.length) {
+                    const matches = products.flatMap((product) => eligibleCoupons(allCoupons, { productId: product.id, categoryId: product.categoryId ?? undefined }));
+                    coupons = [...new Map(matches.map((coupon) => [coupon.code, coupon])).values()];
+                } else {
+                    const categoryMatch = await findCustomerCategory(intent.searchTerm);
+                    coupons = categoryMatch ? eligibleCoupons(allCoupons, { categoryId: categoryMatch.id }) : [];
+                }
+            }
+            const reply = coupons.length
+                ? intent.language === "en"
+                    ? `These active coupons match${intent.searchTerm ? ` ${intent.searchTerm}` : ""}. Each offer shows its minimum spend, cap, and eligible items. Matching coupons can be applied together; claim them on product pages or apply them in the Cart Order Summary.`
+                    : intent.language === "banglish"
+                        ? `Ei active coupon-gulo match kore. Prottek offer-e minimum spend, cap, ar eligible item deya ache. Matching coupon ekshathe apply hobe; product page theke claim korun ba Cart Order Summary-te apply korun.`
+                        : `এই সক্রিয় কুপনগুলো মিলেছে। প্রতিটি অফারে ন্যূনতম খরচ, সর্বোচ্চ ছাড় ও প্রযোজ্য পণ্য দেখানো আছে। মিল থাকা কুপন একসঙ্গে প্রয়োগ করা যাবে; পণ্যের পেজ থেকে claim করুন অথবা Cart Order Summary-তে apply করুন।`
+                : intent.language === "en"
+                    ? `There are no active coupons${intent.searchTerm ? ` for ${intent.searchTerm}` : ""} right now.`
+                    : intent.language === "banglish"
+                        ? `Ekhon ${intent.searchTerm ? `${intent.searchTerm}-er jonno ` : ""}kono active coupon nei.`
+                        : `এখন ${intent.searchTerm ? `${intent.searchTerm}-এর জন্য ` : ""}কোনো সক্রিয় কুপন নেই।`;
+            return NextResponse.json({ success: true, data: { coupons, reply } });
         }
         if (intent.intent === "buy" && !intent.searchTerm) {
             const reply = intent.language === "en"

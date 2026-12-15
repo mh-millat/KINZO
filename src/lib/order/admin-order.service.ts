@@ -182,6 +182,8 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
             totalMinor: order.totalMinor,
             currency: order.currency,
             couponCode: order.couponCode ?? null,
+            couponCodes: Array.isArray(order.couponCodes) ? order.couponCodes : (order.couponCode ? [order.couponCode] : []),
+            shippingAddress: shipping,
             confirmedAt: order.confirmedAt ?? null,
             createdAt: order.createdAt,
             customer: user
@@ -214,6 +216,8 @@ export async function getAdminOrders(filters: AdminOrderListInput) {
                 image: item.imageSnapshot ?? null,
                 quantity: item.quantity,
                 unitPriceMinor: item.unitPriceMinor,
+                discountMinor: item.discountMinor ?? 0,
+                couponDiscounts: Array.isArray(item.couponDiscounts) ? item.couponDiscounts : [],
                 lineTotalMinor: item.lineTotalMinor,
             })),
         };
@@ -328,6 +332,8 @@ export async function getAdminOrderDetails(orderId: string) {
             totalMinor: order.totalMinor,
             currency: order.currency,
             couponCode: order.couponCode ?? null,
+            couponCodes: Array.isArray(order.couponCodes) ? order.couponCodes : (order.couponCode ? [order.couponCode] : []),
+            couponDiscountBreakdown: Array.isArray(order.couponDiscountBreakdown) ? order.couponDiscountBreakdown : [],
             deliveryZoneName: order.deliveryZoneNameSnapshot ?? null,
             shippingAddress: order.shippingAddressSnapshot,
             billingAddress: order.billingAddressSnapshot ?? null,
@@ -375,6 +381,7 @@ export async function getAdminOrderDetails(orderId: string) {
             quantity: item.quantity,
             unitPriceMinor: item.unitPriceMinor,
             discountMinor: item.discountMinor,
+            couponDiscounts: Array.isArray(item.couponDiscounts) ? item.couponDiscounts : [],
             lineTotalMinor: item.lineTotalMinor,
         })),
         payments: paymentRecords.map((payment) => ({

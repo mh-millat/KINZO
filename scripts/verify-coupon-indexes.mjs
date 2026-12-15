@@ -23,9 +23,9 @@ const expectedIndexes = [
   },
   {
     collection: "coupon_usages",
-    name: "uniq_coupon_usages_order",
+    name: "idx_coupon_usages_order",
     key: { orderId: 1 },
-    unique: true,
+    unique: false,
   },
   {
     collection: "coupon_usages",

@@ -201,8 +201,17 @@ export type UpdateCouponInput = z.infer<typeof updateCouponSchema>;
 
 export const applyCouponSchema = z
   .object({
-    code: couponCodeSchema,
+    code: couponCodeSchema.optional(),
+    codes: z.array(couponCodeSchema).min(1).max(50).optional(),
+    items: z.array(z.object({
+      productId: objectIdSchema,
+      variantId: objectIdSchema.nullable().optional(),
+      quantity: z.number().int().min(1).max(20),
+    }).strict()).min(1).max(50).optional(),
+    allowPartial: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => Boolean(data.code) !== Boolean(data.codes?.length), "Provide either code or codes")
+  .refine((data) => !data.codes || new Set(data.codes).size === data.codes.length, "Duplicate coupon codes are not allowed");
 
 export type ApplyCouponInput = z.infer<typeof applyCouponSchema>;

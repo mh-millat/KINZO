@@ -1,5 +1,6 @@
 
 import { z } from "zod";
+import { BANGLADESH_DIVISIONS } from "@/lib/shipping/bangladesh-divisions";
 
 const bangladeshPhoneSchema = z
   .string()
@@ -9,7 +10,7 @@ const bangladeshPhoneSchema = z
     "Invalid Bangladesh phone number"
   );
 
-export const shippingAddressSchema = z.object({
+const rawShippingAddressSchema = z.object({
   fullName: z.string().trim().min(2).max(150),
 
   phone: bangladeshPhoneSchema,
@@ -27,7 +28,10 @@ export const shippingAddressSchema = z.object({
 
   city: z.string().trim().min(2).max(100),
 
-  district: z.string().trim().min(2).max(100),
+  // `district` remains accepted for older integrations (including KinzoBot).
+  // New checkout requests send `division`; both are normalized below.
+  division: z.enum(BANGLADESH_DIVISIONS).optional(),
+  district: z.enum(BANGLADESH_DIVISIONS).optional(),
 
   postalCode: z
     .string()
@@ -37,7 +41,20 @@ export const shippingAddressSchema = z.object({
     .optional(),
 
   country: z.literal("Bangladesh"),
+}).superRefine((address, ctx) => {
+  if (!address.division && !address.district) {
+    ctx.addIssue({ code: "custom", path: ["division"], message: "Select a Bangladesh division" });
+  }
+  if (address.division && address.district && address.division !== address.district) {
+    ctx.addIssue({ code: "custom", path: ["division"], message: "Division values do not match" });
+  }
+}).transform((address) => {
+  const division = address.division ?? address.district!;
+  const { district: _legacyDistrict, ...canonicalAddress } = address;
+  return { ...canonicalAddress, division };
 });
+
+export const shippingAddressSchema = rawShippingAddressSchema;
 
 export const paymentMethodSchema = z.enum([
   "COD",
@@ -71,6 +88,7 @@ export const createOrderSchema = z.object({
   items: z.array(guestOrderItemSchema).min(1).max(50).optional(),
 
   couponCode: couponCodeSchema.nullable().optional(),
+  couponCodes: z.array(couponCodeSchema).min(1).max(50).optional(),
 
   customerNote: z
     .string()
@@ -78,6 +96,17 @@ export const createOrderSchema = z.object({
     .max(1000)
     .nullable()
     .optional(),
+}).superRefine((data, ctx) => {
+  if (data.paymentMethod !== "COD") {
+    ctx.addIssue({ code: "custom", path: ["paymentMethod"], message: "Online payment is coming soon. Please select Cash on Delivery." });
+  }
+  const codes = data.couponCodes ?? (data.couponCode ? [data.couponCode] : []);
+  if (new Set(codes).size !== codes.length) {
+    ctx.addIssue({ code: "custom", path: ["couponCodes"], message: "Duplicate coupon codes are not allowed" });
+  }
+  if (data.couponCode && data.couponCodes?.length) {
+    ctx.addIssue({ code: "custom", path: ["couponCodes"], message: "Use couponCodes instead of combining couponCode and couponCodes" });
+  }
 });
 
 export type ShippingAddressInput = z.infer<

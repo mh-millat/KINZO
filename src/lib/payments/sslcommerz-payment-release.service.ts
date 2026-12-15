@@ -31,6 +31,7 @@ type OrderDocument = Document & {
     status: string;
     paymentStatus: string;
     couponCode?: string | null;
+    couponCodes?: string[];
 };
 
 type OrderItemDocument = Document & {
@@ -326,73 +327,29 @@ export async function releaseFailedSslCommerzPayment(
             );
         }
 
-        // Release coupon usage if this order used a coupon.
-
-        // Release coupon usage if this order used a coupon.
-        const couponUsage = await couponUsages.findOne(
-            { orderId: orderObjectId },
-            { session }
-        );
-
-        if (order.couponCode) {
-            if (!couponUsage) {
-                throw new PaymentReleaseError(
-                    "Coupon usage record not found"
-                );
-            }
-
-            // Ensure the usage belongs to this order's customer.
-            const userMatches = userObjectId
-                ? Boolean(couponUsage.userId && couponUsage.userId.equals(userObjectId))
-                : couponUsage.userId == null;
-
-            if (!userMatches) {
-                throw new PaymentReleaseError(
-                    "Coupon usage user mismatch"
-                );
-            }
-
-            // Match both coupon ID and the order's coupon code.
-            const couponUpdate = await coupons.updateOne(
-                {
-                    _id: couponUsage.couponId,
-                    code: order.couponCode,
-                    usedCount: { $gte: 1 },
-                },
-                {
-                    $inc: { usedCount: -1 },
-                    $set: { updatedAt: now },
-                },
-                { session }
-            );
-
-            if (couponUpdate.modifiedCount !== 1) {
-                throw new PaymentReleaseError(
-                    "Coupon usage counter could not be released"
-                );
-            }
-
-            // Delete only the verified user's usage for this order.
-            const usageDelete = await couponUsages.deleteOne(
-                {
-                    _id: couponUsage._id,
-                    orderId: orderObjectId,
-                    userId: userObjectId,
-                },
-                { session }
-            );
-
-            if (usageDelete.deletedCount !== 1) {
-                throw new PaymentReleaseError(
-                    "Coupon usage record could not be released"
-                );
-            }
-        } else if (couponUsage) {
-            throw new PaymentReleaseError(
-                "Unexpected coupon usage record found"
-            );
+        const couponUsagesForOrder = await couponUsages.find({ orderId: orderObjectId }, { session }).toArray();
+        const couponCodes = order.couponCodes?.length ? order.couponCodes : order.couponCode ? order.couponCode.split(", ") : [];
+        if (couponUsagesForOrder.length !== couponCodes.length) {
+            if (couponUsagesForOrder.length || couponCodes.length) throw new PaymentReleaseError("Coupon usage records do not match this order");
         }
-
+        const usagePairs = await Promise.all(couponUsagesForOrder.map(async (usage) => ({
+            usage,
+            coupon: await coupons.findOne({ _id: usage.couponId }, { session, projection: { code: 1 } }),
+        })));
+        const usageCodes = usagePairs.map(({ coupon }) => coupon?.code).filter((code): code is string => typeof code === "string");
+        if (usageCodes.length !== couponCodes.length || [...usageCodes].sort().join("\0") !== [...couponCodes].sort().join("\0")) {
+            throw new PaymentReleaseError("Coupon usage records do not match this order");
+        }
+        for (const { usage, coupon } of usagePairs) {
+            const code = coupon?.code;
+            if (typeof code !== "string") throw new PaymentReleaseError("Coupon usage record not found");
+            const userMatches = userObjectId ? Boolean(usage.userId && usage.userId.equals(userObjectId)) : usage.userId == null;
+            if (!userMatches) throw new PaymentReleaseError("Coupon usage user mismatch");
+            const couponUpdate = await coupons.updateOne({ _id: usage.couponId, code, usedCount: { $gte: 1 } }, { $inc: { usedCount: -1 }, $set: { updatedAt: now } }, { session });
+            if (couponUpdate.modifiedCount !== 1) throw new PaymentReleaseError("Coupon usage counter could not be released");
+            const usageDelete = await couponUsages.deleteOne({ _id: usage._id, orderId: orderObjectId, userId: userObjectId }, { session });
+            if (usageDelete.deletedCount !== 1) throw new PaymentReleaseError("Coupon usage record could not be released");
+        }
 
         return {
             success: true,
